@@ -579,7 +579,8 @@ function norm(p){
   // Ancienne case unique « CV / DCC / test » : DCC et test reprennent son état la première fois
   if(p.docs.cv&&!p.docs.dcc&&!p.docs.test){p.docs.dcc={s:p.docs.cv.s,c:""};p.docs.test={s:p.docs.cv.s,c:""}}[...DOCS_OBL,...DOCS_SIGN].forEach(([k])=>{if(!p.docs[k])p.docs[k]={s:"manquant",c:""}});
   [...DOCS_OBL,...DOCS_SIGN].forEach(([k])=>{if(p.docs[k].s==="recu")p.docs[k].s="verifie"}); // « présent » suffit
-  NO_NC.forEach(k=>{if(p.docs[k].s==="nc")p.docs[k].s="manquant"}); // N/C impossible pour ces documents
+  NO_NC.forEach(k=>{if(p.docs[k].s==="nc")p.docs[k].s="manquant"});
+  ["dcc","test"].forEach(k=>{if(catDe(p)!=="administratif"&&p.docs[k].s==="nc")p.docs[k].s="manquant"}); // N/C réservé aux administratifs // N/C impossible pour ces documents
   if(!p.docs.piece.t)p.docs.piece.t="cni";
   if(!p.docs.piece.types){p.docs.piece.types={};if(p.docs.piece.s==="recu"||p.docs.piece.s==="verifie")p.docs.piece.types[p.docs.piece.t]=true}
   p.classeur=p.classeur||{};CLASSEUR.forEach(([k])=>{p.classeur[k]=!!p.classeur[k]});
@@ -854,12 +855,14 @@ function viewSplit(){
 }
 const cb=(attr,checked,label,dis)=>`<label class="cbx"><input type="checkbox" ${attr} ${checked?"checked":""} ${dis?"disabled":""}><span class="box" aria-hidden="true"></span>${label?`<span>${label}</span>`:""}</label>`;
 const present=d=>d.s==="recu"||d.s==="verifie";
+// DCC et test : « non concerné » réservé au personnel administratif (catégorie « Administratif » uniquement)
+const sansNcDoc=(a,k)=>NO_NC.includes(k)||((k==="dcc"||k==="test")&&catDe(a)!=="administratif");
 const NO_NC=["piece","vitale","cpam"]; // pas de « non concerné » : CNI / titre de séjour, carte vitale, attestation CPAM
 // Pièce d'identité valable : CNI seule, OU titre de séjour avec passeport (ou passeport « non concerné », ex. réfugiés)
 function pieceStatut(d){const ty=d.types||{};const ok=ty.cni||(ty.titre&&(ty.passeport||d.pnc));
   d.s=ok?"verifie":"manquant"}
 function ligneDoc(a,k,lab){
-  const d=a.docs[k],sansNc=NO_NC.includes(k),nc=!sansNc&&d.s==="nc";
+  const d=a.docs[k],sansNc=sansNcDoc(a,k),nc=!sansNc&&d.s==="nc";
   let pres;
   if(k==="piece"){
     const ty=d.types||{};
@@ -1430,7 +1433,7 @@ document.addEventListener("click",async ev=>{
   if(a&&t.hasAttribute("data-ncpass")){const d=a.docs.piece;d.types=d.types||{};d.pnc=!d.pnc;
     if(d.pnc){d.types.passeport=false;d.types.cni=false}
     pieceStatut(d);render();if(!checkDone(a))push(a);return}
-  if(t.dataset.nc&&a&&!NO_NC.includes(t.dataset.nc)){const d=a.docs[t.dataset.nc];d.s=d.s==="nc"?"manquant":"nc";
+  if(t.dataset.nc&&a&&!sansNcDoc(a,t.dataset.nc)){const d=a.docs[t.dataset.nc];d.s=d.s==="nc"?"manquant":"nc";
     if(t.dataset.nc==="permis")a.ech.permis.nc=d.s==="nc";render();if(!checkDone(a))push(a);return}
   if(t.dataset.etat){UI.etat=t.dataset.etat;return render()}
   if(t.dataset.acc){UI.acc[t.dataset.acc]=!UI.acc[t.dataset.acc];return render()}
