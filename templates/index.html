@@ -173,8 +173,9 @@ a.btn{text-decoration:none;display:inline-block}
 .rdv-box.heures-in{width:130px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--bg);color:var(--ink)}
 .rdv-box.mail-box{max-width:1180px;width:96vw;height:94vh;max-height:94vh}
 .mail-box .rdv-h h3{font-size:21px}
-.mail-champs{display:grid;grid-template-columns:1fr 1.3fr;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line)}
+.mail-champs{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line)}
 .mail-champs label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--ink2)}
+.mail-champs select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;font-weight:600;background:var(--bg);color:var(--ink)}
 .mail-champs input{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;font-weight:600;background:var(--bg);color:var(--ink)}
 .mail-grille{flex:1;min-height:0;display:grid;grid-template-columns:1fr 290px}
 .mail-gauche{display:flex;flex-direction:column;min-height:0;padding:12px 20px}
@@ -2041,6 +2042,7 @@ function ouvrirMail(id){const a=find(id)||find(+id)||find(String(id));if(!a)retu
   el.innerHTML=`<div class="rdv-box mail-box" role="dialog" aria-modal="true" aria-label="Mail de relance">
     <div class="rdv-h"><h3>${ICO_MAIL} Mail de relance – ${esc(a.nom)}</h3><button class="btn light" data-rdvclose>Fermer</button></div>
     <div class="mail-champs">
+      <label>De <span class="mail-warn" id="mlDeW">à choisir à chaque envoi</span><select id="mlDe"><option value="">— Qui envoie cette relance ? —</option><option value="magalie.fux@aidaux.fr">Magalie Fux (magalie.fux@aidaux.fr)</option><option value="marie.mischel@aidaux.fr">Marie Mischel (marie.mischel@aidaux.fr)</option></select></label>
       <label>À ${a.email?"":`<span class="mail-warn">⚠️ pas d’adresse dans la fiche : saisissez-la</span>`}<input type="email" id="mlA" value="${esc(a.email||"")}" placeholder="adresse mail du salarié"></label>
       <label>Objet<input id="mlS" value="AID'AUX - Votre dossier salarié"></label>
     </div>
@@ -2053,18 +2055,19 @@ function ouvrirMail(id){const a=find(id)||find(+id)||find(String(id));if(!a)retu
           return `<label class="mail-doc ${manque.has(k)?"":"recu"}"><input type="checkbox" data-mldoc="${k}" ${manque.has(k)?"checked":""}><span>${esc(L)}</span>${manque.has(k)?"":`<small>reçu</small>`}</label>`}).join("")}
       </aside>
     </div>
-    <div class="mail-pied"><span class="mail-info">Envoi via Brevo · copie à la RH · noté dans le Journal Ximi, le suivi des relances et « Mails envoyés » · les réponses arrivent dans votre boîte mail</span>
+    <div class="mail-pied"><span class="mail-info">Part de l’adresse choisie dans « De » · les réponses lui reviennent · copie à la RH · noté dans le Journal Ximi, le suivi des relances et « Mails envoyés »</span>
       <button class="btn light" data-rdvclose>Annuler</button><button class="btn teal" id="mlGo" data-mlid="${a.id}">${ICO_MAIL} Envoyer</button></div>
   </div>`;
   el.hidden=false;document.body.classList.add("fm-open")}
 async function envoyerMail(btn){const a=find(btn.dataset.mlid)||find(+btn.dataset.mlid);if(!a)return;
   const dest=document.getElementById("mlA").value.trim(),sujet=document.getElementById("mlS").value.trim(),B=document.getElementById("mlB");
+  const deSel=document.getElementById("mlDe"),de=deSel.value;if(!de){toast("Choisissez qui envoie la relance (champ « De »)");deSel.focus();return}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dest)){toast("Indiquez une adresse mail valide");return}
   const html=`<div style="font-family:Verdana,Arial,sans-serif;font-size:14px;color:#222">${B.innerHTML}</div>`;
   const texte=B.innerText.trim();const docs=[...document.querySelectorAll("[data-mldoc]:checked")].map(c=>(Object.fromEntries([...DOCS_OBL,...DOCS_SIGN,...CLASSEUR]))[c.dataset.mldoc]||c.dataset.mldoc);
-  if(!confirm("Envoyer ce mail à "+dest+" ?"))return;
+  if(!confirm("Envoyer ce mail à "+dest+"\ndepuis "+deSel.options[deSel.selectedIndex].text+" ?"))return;
   btn.disabled=true;btn.textContent="⏳ Envoi…";
-  try{const j=await api("/api/salaries/"+a.id+"/mail-relance",{method:"POST",body:JSON.stringify({a:dest,sujet,html,texte,docs})});
+  try{const j=await api("/api/salaries/"+a.id+"/mail-relance",{method:"POST",body:JSON.stringify({a:dest,de,sujet,html,texte,docs})});
     if(!a.email){a.email=dest}
     a.vie.relances.push({d:iso(new Date()),t:"mail",c:"Mail de relance envoyé (documents manquants)"+(docs.length?" : "+docs.join(", "):"")});
     push(a);fermerRdv();render();
