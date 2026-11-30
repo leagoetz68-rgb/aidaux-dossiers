@@ -168,11 +168,19 @@ def _envoyer_outlook(destinataire, sujet, corps, bcc=None):
         raise RuntimeError(f"Outlook a refusé l'envoi ({r.status_code}) : {r.text}")
 
 
-def _envoyer_brevo(destinataire, sujet, corps, bcc=None, html=None, reply_to=None):
+# Expéditeurs possibles d'un mail de relance envoyé à la main : l'appli demande à chaque envoi qui écrit.
+EXPEDITEURS_RELANCE = {
+    "magalie.fux@aidaux.fr": "Magalie Fux",
+    "marie.mischel@aidaux.fr": "Marie Mischel",
+}
+
+
+def _envoyer_brevo(destinataire, sujet, corps, bcc=None, html=None, reply_to=None, expediteur=None):
     if not auth.BREVO_API_KEY:
         raise RuntimeError("BREVO_API_KEY non configurée")
     payload = {
-        "sender": {"name": auth.EXPEDITEUR_NOM, "email": auth.EXPEDITEUR_EMAIL},
+        "sender": ({"name": expediteur[0], "email": expediteur[1]} if expediteur
+                   else {"name": auth.EXPEDITEUR_NOM, "email": auth.EXPEDITEUR_EMAIL}),
         "to": [{"email": destinataire}],
         "subject": sujet,
         "textContent": corps,
@@ -415,6 +423,9 @@ def mail_relance(sid):
     html = str(body.get("html") or "")[:50000]
     texte = str(body.get("texte") or "").strip()[:20000]
     docs = [str(x)[:200] for x in (body.get("docs") or [])][:30]
+    de = str(body.get("de") or "").strip().lower()
+    if de not in EXPEDITEURS_RELANCE:
+        return jsonify({"ok": False, "erreur": "Choisissez qui envoie la relance (expéditeur)"}), 400
     if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", dest):
         return jsonify({"ok": False, "erreur": "Adresse mail du salarié invalide"}), 400
     if not sujet or not texte:
@@ -428,7 +439,7 @@ def mail_relance(sid):
                 return jsonify({"ok": False, "erreur": "Salarié introuvable"}), 404
             try:
                 _envoyer_brevo(dest, sujet, texte, bcc=COPIE_RH or None, html=html or None,
-                               reply_to=session.get("user_email") or None)
+                               reply_to=de, expediteur=(EXPEDITEURS_RELANCE[de], de))
             except Exception as e:
                 return jsonify({"ok": False, "erreur": f"Envoi impossible : {e}"}), 502
             maintenant = datetime.datetime.now()
@@ -439,7 +450,7 @@ def mail_relance(sid):
             )
             cur.execute(
                 "INSERT INTO dossiers_feed (texte, couleur, auteur) VALUES (%s, %s, %s)",
-                (f"Mail de relance (documents manquants) envoyé à {s['nom']}"[:300], "coral", session.get("user_email")),
+                (f"Mail de relance (documents manquants) envoyé à {s['nom']} par {EXPEDITEURS_RELANCE[de]}"[:300], "coral", session.get("user_email")),
             )
         conn.commit()
     finally:
@@ -449,7 +460,7 @@ def mail_relance(sid):
         import ximi_emails
         ok, msg = ximi_emails.noter_dans_ximi(
             s["nom"],
-            f"Mail envoyé le {maintenant.strftime('%d/%m/%Y')} à {dest} – « {sujet} » (Aid'Aux Dossiers)."
+            f"Mail envoyé le {maintenant.strftime('%d/%m/%Y')} par {EXPEDITEURS_RELANCE[de]} à {dest} – « {sujet} » (Aid'Aux Dossiers)."
             + (f" Documents demandés : {', '.join(docs)}." if docs else ""))
     except Exception as e:
         ok, msg = False, str(e)
