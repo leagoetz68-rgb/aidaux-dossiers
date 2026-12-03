@@ -150,16 +150,32 @@ def _jeton_microsoft():
     return r.json()["access_token"]
 
 
-def _envoyer_outlook(destinataire, sujet, corps, bcc=None):
+def _copies(bcc, *exclus):
+    """bcc : une adresse ou une liste -> liste sans doublons ni adresses exclues."""
+    if not bcc:
+        return []
+    vus = {(e or "").strip().lower() for e in exclus}
+    out = []
+    for e in ([bcc] if isinstance(bcc, str) else bcc):
+        e = (e or "").strip().lower()
+        if e and e not in vus:
+            vus.add(e)
+            out.append(e)
+    return out
+
+
+def _envoyer_outlook(destinataire, sujet, corps, bcc=None, html=None, expediteur=None):
+    expediteur = (expediteur or MS_EXPEDITEUR).strip().lower()
     message = {
         "subject": sujet,
-        "body": {"contentType": "Text", "content": corps},
+        "body": {"contentType": "HTML", "content": html} if html else {"contentType": "Text", "content": corps},
         "toRecipients": [{"emailAddress": {"address": destinataire}}],
     }
-    if bcc and bcc.lower() not in (destinataire.lower(), MS_EXPEDITEUR.lower()):
-        message["bccRecipients"] = [{"emailAddress": {"address": bcc}}]
+    copies = _copies(bcc, destinataire, expediteur)
+    if copies:
+        message["bccRecipients"] = [{"emailAddress": {"address": e}} for e in copies]
     r = auth.requests.post(
-        f"https://graph.microsoft.com/v1.0/users/{MS_EXPEDITEUR}/sendMail",
+        f"https://graph.microsoft.com/v1.0/users/{expediteur}/sendMail",
         headers={"Authorization": f"Bearer {_jeton_microsoft()}", "Content-Type": "application/json"},
         json={"message": message, "saveToSentItems": True},
         timeout=15,
@@ -189,8 +205,9 @@ def _envoyer_brevo(destinataire, sujet, corps, bcc=None, html=None, reply_to=Non
         payload["htmlContent"] = html
     if reply_to:
         payload["replyTo"] = {"email": reply_to}
-    if bcc and bcc.lower() != destinataire.lower():
-        payload["bcc"] = [{"email": bcc}]
+    copies = _copies(bcc, destinataire)
+    if copies:
+        payload["bcc"] = [{"email": e} for e in copies]
     r = auth.requests.post(
         "https://api.brevo.com/v3/smtp/email",
         headers={"api-key": auth.BREVO_API_KEY, "Content-Type": "application/json", "Accept": "application/json"},
@@ -437,11 +454,26 @@ def mail_relance(sid):
             s = cur.fetchone()
             if not s:
                 return jsonify({"ok": False, "erreur": "Salarié introuvable"}), 404
-            try:
-                _envoyer_brevo(dest, sujet, texte, bcc=COPIE_RH or None, html=html or None,
-                               reply_to=de, expediteur=(EXPEDITEURS_RELANCE[de], de))
-            except Exception as e:
-                return jsonify({"ok": False, "erreur": f"Envoi impossible : {e}"}), 502
+            # Comme Aid'Aux Recrutement : Ximi est synchronisé avec les boîtes Outlook @aidaux.fr.
+            # Pour que le mail apparaisse dans la fiche Ximi (bloc « Emails »), il doit se trouver
+            # dans la boîte Outlook de la personne qui envoie :
+            #  - envoi depuis sa boîte Outlook (Microsoft Graph) -> rangé dans ses « Éléments envoyés » ;
+            #  - sinon (ou si Outlook refuse) envoi Brevo avec elle en copie cachée.
+            copies = [de] + ([COPIE_RH] if COPIE_RH else [])
+            canal = None
+            if _outlook_actif():
+                try:
+                    _envoyer_outlook(dest, sujet, texte, bcc=COPIE_RH or None, html=html or None, expediteur=de)
+                    canal = "outlook"
+                except Exception as e:
+                    print(f"Outlook en échec ({e}), repli sur Brevo")
+            if not canal:
+                try:
+                    _envoyer_brevo(dest, sujet, texte, bcc=copies, html=html or None,
+                                   reply_to=de, expediteur=(EXPEDITEURS_RELANCE[de], de))
+                    canal = "brevo"
+                except Exception as e:
+                    return jsonify({"ok": False, "erreur": f"Envoi impossible : {e}"}), 502
             maintenant = datetime.datetime.now()
             cur.execute(
                 """INSERT INTO dossiers_relances (salarie_id, date_validite, palier, envoye_a)
@@ -464,7 +496,7 @@ def mail_relance(sid):
             + (f" Documents demandés : {', '.join(docs)}." if docs else ""))
     except Exception as e:
         ok, msg = False, str(e)
-    return jsonify({"ok": True, "ximi": ok, "ximi_msg": msg})
+    return jsonify({"ok": True, "canal": canal, "ximi": ok, "ximi_msg": msg})
 
 
 @bp.route("/api/relances/historique")
