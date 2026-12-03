@@ -191,6 +191,32 @@ EXPEDITEURS_RELANCE = {
 }
 
 
+_brevo_ok = {"adresses": None, "domaines": None, "t": 0}
+
+
+def _expediteur_valide_brevo(adresse):
+    """Brevo n'envoie que depuis une adresse validée (Expéditeurs) ou un domaine authentifié.
+    Sinon il répond « OK » puis jette le mail sans prévenir : on vérifie donc avant d'envoyer.
+    Renvoie True / False, ou None si Brevo ne répond pas (on tente alors l'envoi)."""
+    import time
+    adresse = adresse.strip().lower()
+    try:
+        if _brevo_ok["adresses"] is None or time.time() - _brevo_ok["t"] > 600:
+            h = {"api-key": auth.BREVO_API_KEY, "Accept": "application/json"}
+            r1 = auth.requests.get("https://api.brevo.com/v3/senders", headers=h, timeout=10)
+            r2 = auth.requests.get("https://api.brevo.com/v3/senders/domains", headers=h, timeout=10)
+            if r1.status_code >= 300:
+                return None
+            _brevo_ok["adresses"] = {(x.get("email") or "").lower() for x in r1.json().get("senders", [])
+                                     if x.get("active")}
+            _brevo_ok["domaines"] = ({(d.get("domain_name") or "").lower() for d in r2.json().get("domains", [])
+                                      if d.get("authenticated")} if r2.status_code < 300 else set())
+            _brevo_ok["t"] = time.time()
+        return adresse in _brevo_ok["adresses"] or adresse.split("@")[-1] in _brevo_ok["domaines"]
+    except Exception:
+        return None
+
+
 def _envoyer_brevo(destinataire, sujet, corps, bcc=None, html=None, reply_to=None, expediteur=None):
     if not auth.BREVO_API_KEY:
         raise RuntimeError("BREVO_API_KEY non configurée")
@@ -459,17 +485,22 @@ def mail_relance(sid):
             # dans la boîte Outlook de la personne qui envoie :
             #  - envoi depuis sa boîte Outlook (Microsoft Graph) -> rangé dans ses « Éléments envoyés » ;
             #  - sinon (ou si Outlook refuse) envoi Brevo avec elle en copie cachée.
-            copies = [de] + ([COPIE_RH] if COPIE_RH else [])
+            # Le mail part au nom et depuis l'adresse de la personne qui écrit (Marie / Magalie),
+            # avec elle-même en copie cachée : aucune copie dans une autre boîte.
             canal = None
             if _outlook_actif():
                 try:
-                    _envoyer_outlook(dest, sujet, texte, bcc=COPIE_RH or None, html=html or None, expediteur=de)
+                    _envoyer_outlook(dest, sujet, texte, html=html or None, expediteur=de)
                     canal = "outlook"
                 except Exception as e:
                     print(f"Outlook en échec ({e}), repli sur Brevo")
             if not canal:
+                if _expediteur_valide_brevo(de) is False:
+                    return jsonify({"ok": False, "erreur":
+                        f"Mail NON envoyé : l'adresse {de} n'est pas validée comme expéditeur dans Brevo "
+                        "(Brevo > Expéditeurs, domaines et IP dédiées > Expéditeurs > Ajouter un expéditeur)."}), 400
                 try:
-                    _envoyer_brevo(dest, sujet, texte, bcc=copies, html=html or None,
+                    _envoyer_brevo(dest, sujet, texte, bcc=de, html=html or None,
                                    reply_to=de, expediteur=(EXPEDITEURS_RELANCE[de], de))
                     canal = "brevo"
                 except Exception as e:
