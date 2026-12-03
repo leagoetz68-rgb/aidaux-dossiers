@@ -68,7 +68,14 @@ def _correspond(nom_salarie, agents):
         return exacts[0]
     mots = k.split(" ")
     inclus = [a for a in agents if all(w in _cle(_nom_agent(a)).split(" ") for w in mots)]
-    return inclus[0] if len(inclus) == 1 else None
+    if len(inclus) == 1:
+        return inclus[0]
+    # Dernier recours : petite faute de frappe dans le prénom ou le nom (ex. PRESCILLIA / PRESCILLA).
+    # On n'accepte que si un seul agent est très proche, pour ne jamais noter chez la mauvaise personne.
+    import difflib
+    proches = [a for a in agents
+               if difflib.SequenceMatcher(None, k, _cle(_nom_agent(a))).ratio() >= 0.95]
+    return proches[0] if len(proches) == 1 else None
 
 
 def emails_ximi(salaries):
