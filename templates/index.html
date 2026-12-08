@@ -168,6 +168,7 @@ a.btn{text-decoration:none;display:inline-block}
 .col-list{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
 .li-search{padding:4px 4px 8px}
 .li-search input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
+.ech-alerte.expire{color:var(--bad);background:var(--bad-soft)}
 .etat-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:0 7px;border-radius:999px;margin-right:2px;background:var(--gray-soft);color:var(--ink2)}
 .etat-tag.etat-complet{background:var(--ok-soft,#E3F4EA);color:var(--ok)}
 .etat-tag.etat-cours{background:#E3EEFB;color:#1F5FBF}
@@ -679,14 +680,18 @@ const catDe=p=>p.categorie==="administratif"?"administratif":p.categorie==="mixt
 // « mixte » (terrain + administratif) compte dans les deux catégories
 const estCat=(p,c)=>c==="tous"||catDe(p)===c||catDe(p)==="mixte";
 const estAdmin=p=>catDe(p)!=="terrain";
-// État du dossier : à traiter (rien de rempli), en cours (commencé ou échéance à régler), complet
+// État du dossier : à traiter (rien de rempli, ou un document périmé), en cours (commencé), complet
 const ETATS=[["traiter","À traiter"],["cours","En cours"],["complet","Complet"]];
 // Échéances à surveiller (expirées, proches ou à renseigner) : simple alerte, ne change pas l'état du dossier
-const echAlertes=p=>echListe(p).filter(([k,,th])=>k!=="medecine"&&["vide","bad","warn"].includes(echSt(p,k,th).k));
+const echAlertes=p=>echListe(p).filter(([k,,th])=>k!=="medecine"&&["vide","warn"].includes(echSt(p,k,th).k));
+// Documents périmés (expirés) : le salarié repasse en « À traiter » jusqu'à ce qu'une nouvelle date soit saisie
+// (la médecine du travail n'est pas un document : elle reste suivie à part dans les échéances)
+const echExpires=p=>echListe(p).filter(([k,,th])=>k!=="medecine"&&echSt(p,k,th).k==="bad");
 function etatDossier(p){const pr=progress(p);
   // Complet = toutes les pièces du dossier fournies (ex. 24/24) et aucun avenant à faire signer.
   // Les échéances (pièce d'identité qui expire bientôt, etc.) ne bloquent plus le « Complet » :
   // elles s'affichent en alerte à part et restent dans la liste « À traiter ».
+  if(echExpires(p).length)return"traiter";
   if(pr.done&&!avARegler(p))return"complet";
   if(pr.done)return"cours";
   const rien=[...DOCS_OBL,...DOCS_SIGN].every(([k])=>p.docs[k].s==="manquant"&&!String(p.docs[k].c||"").trim())
@@ -827,7 +832,7 @@ function itemListe(p){
   return `<div class="li-row"><button class="li ${act?"active":""}" data-open="${p.id}" aria-current="${act}">
     <div class="av">${initials(p.nom)}</div>
     <div class="li-t"><b>${esc(p.nom)}${estAdmin(p)?" "+badgeCat(p):""}</b><span>${UI.q&&UI.tab==="poste"?`<span class="etat-tag etat-${etatDossier(p)}">${Object.fromEntries(ETATS)[etatDossier(p)]}</span> `:""}${p.embauche?"Embauché(e) le "+fmt(p.embauche):"&nbsp;"}${(()=>{const r=!pr.done&&derniereRel(p);return r?" · relancé(e) le "+fmt(r.d)+" ("+(REL_T[r.t]||REL_T.mail)[1].toLowerCase()+")":""})()}</span>
-      ${pr.done&&echAlertes(p).length?`<span class="ech-alerte" title="${echAlertes(p).map(([k,l,th])=>l+" : "+echSt(p,k,th).t).join(" · ")}">⏰ Échéance à surveiller</span>`:""}<div class="li-m"><span class="dots">${dots}</span><span class="mini"><i style="width:${pr.v/pr.t*100}%"></i></span><small>${pr.v}/${pr.t}</small></div></div></button><button class="li-x li-mail" data-mailrel="${p.id}" title="Envoyer un mail de relance à ${esc(p.nom)}" aria-label="Mail de relance à ${esc(p.nom)}">${ICO_MAIL}</button><button class="li-x li-arch" data-archiver="${p.id}" title="Archiver ${esc(p.nom)} (a quitté AID’Aux)" aria-label="Archiver ${esc(p.nom)}">🗄</button><button class="li-x" data-retirer="${p.id}" title="Supprimer ${esc(p.nom)}" aria-label="Supprimer ${esc(p.nom)}">×</button></div>`;
+      ${echExpires(p).length?`<span class="ech-alerte expire" title="${echExpires(p).map(([k,l,th])=>l+" : "+echSt(p,k,th).t).join(" · ")}">⏰ ${echExpires(p).map(([,l])=>l).join(", ")} périmé${echExpires(p).length>1?"s":"e"}</span>`:""}${pr.done&&!echExpires(p).length&&echAlertes(p).length?`<span class="ech-alerte" title="${echAlertes(p).map(([k,l,th])=>l+" : "+echSt(p,k,th).t).join(" · ")}">⏰ Échéance à surveiller</span>`:""}<div class="li-m"><span class="dots">${dots}</span><span class="mini"><i style="width:${pr.v/pr.t*100}%"></i></span><small>${pr.v}/${pr.t}</small></div></div></button><button class="li-x li-mail" data-mailrel="${p.id}" title="Envoyer un mail de relance à ${esc(p.nom)}" aria-label="Mail de relance à ${esc(p.nom)}">${ICO_MAIL}</button><button class="li-x li-arch" data-archiver="${p.id}" title="Archiver ${esc(p.nom)} (a quitté AID’Aux)" aria-label="Archiver ${esc(p.nom)}">🗄</button><button class="li-x" data-retirer="${p.id}" title="Supprimer ${esc(p.nom)}" aria-label="Supprimer ${esc(p.nom)}">×</button></div>`;
 }
 function listeHTML(l,vide){
   if(l.length)return l.map(itemListe).join("");
@@ -854,7 +859,7 @@ function viewSplit(){
     head+=`<div class="li-head">${ETATS.map(([e,l])=>`<button class="chip" data-etat="${e}" aria-pressed="${!UI.q&&UI.etat===e}">${l} (${nE(e)})</button>`).join("")}</div>`;
   }
   const vide=UI.tab==="archives"?`<div class="empty small">Aucun salarié archivé.</div>`:UI.tab==="arrivees"?`<div class="empty small">Aucune arrivée en cours.<br>Ajoutez un nouveau salarié pour suivre son dossier d’embauche.</div>`
-    :`<div class="empty small">${{traiter:"Aucun dossier vide : tous les dossiers ont été commencés.",cours:"Aucun dossier en cours.",complet:"Aucun dossier complet pour l’instant."}[UI.etat]}</div>`;
+    :`<div class="empty small">${{traiter:"Aucun dossier à traiter : rien de vide, aucun document périmé.",cours:"Aucun dossier en cours.",complet:"Aucun dossier complet pour l’instant."}[UI.etat]}</div>`;
   const sel=UI.open&&find(UI.open);
   if(UI.open&&!sel)UI.open=null;
   return `<div class="split ${sel?"has-open":""}">
@@ -1241,7 +1246,7 @@ function fiche(a){
      <div style="flex:1;min-width:180px"><h2>${esc(a.nom)}</h2><span style="color:var(--ink2);font-size:13px">${a.embauche?"Embauché(e) le "+fmt(a.embauche):""}${a.phase==="arrivee"?" · arrivée en cours":""}</span>
        <button class="btn light mail-btn" data-mailrel="${a.id}" title="Envoyer un mail de relance au salarié">${ICO_MAIL} Mail de relance</button>
        <div class="cat-switch" role="radiogroup" aria-label="Catégorie">${Object.entries(CATS).map(([c,l])=>`<button class="chip" role="radio" data-setcat="${c}" aria-checked="${catDe(a)===c}" aria-pressed="${catDe(a)===c}">${l}</button>`).join("")}</div></div>
-     <div style="text-align:right"><b style="font-family:'Baloo 2';font-size:22px" title="Éléments du dossier vérifiés">${p.v} / ${p.t}</b>${p.done&&echAlertes(a).length?`<br><small class="ech-alerte" title="${echAlertes(a).map(([k,l,th])=>l+" : "+echSt(a,k,th).t).join(" · ")}">⏰ ${echAlertes(a).length>1?echAlertes(a).length+" échéances à surveiller":"Échéance à surveiller : "+echAlertes(a)[0][1]}</small>`:""}${avARegler(a)?`<br><small style="color:#B26A00;font-weight:700">✍️ ${a.vie.avenants.filter(x=>!x.signe).length} avenant${a.vie.avenants.filter(x=>!x.signe).length>1?"s":""} à faire signer</small>`:""}</div></div>
+     <div style="text-align:right"><b style="font-family:'Baloo 2';font-size:22px" title="Éléments du dossier vérifiés">${p.v} / ${p.t}</b>${echExpires(a).length?`<br><small class="ech-alerte expire">⏰ À traiter : ${echExpires(a).map(([,l])=>l).join(", ")} périmé${echExpires(a).length>1?"s":"e"}</small>`:""}${p.done&&echAlertes(a).length?`<br><small class="ech-alerte" title="${echAlertes(a).map(([k,l,th])=>l+" : "+echSt(a,k,th).t).join(" · ")}">⏰ ${echAlertes(a).length>1?echAlertes(a).length+" échéances à surveiller":"Échéance à surveiller : "+echAlertes(a)[0][1]}</small>`:""}${avARegler(a)?`<br><small style="color:#B26A00;font-weight:700">✍️ ${a.vie.avenants.filter(x=>!x.signe).length} avenant${a.vie.avenants.filter(x=>!x.signe).length>1?"s":""} à faire signer</small>`:""}</div></div>
    <div class="prog"><i class="pv" style="width:${p.v/p.t*100}%"></i><i class="pr" style="width:${p.r/p.t*100}%"></i></div>
 
    <div class="sec"><h3>Échéances</h3><div class="pills">${pills}</div>${UI.editor&&UI.editor.id===a.id?editor(a,UI.editor.k):""}</div>
