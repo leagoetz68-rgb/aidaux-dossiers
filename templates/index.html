@@ -168,6 +168,9 @@ a.btn{text-decoration:none;display:inline-block}
 .col-list{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
 .li-search{padding:4px 4px 8px}
 .li-search input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
+.etat-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:0 7px;border-radius:999px;margin-right:2px;background:var(--gray-soft);color:var(--ink2)}
+.etat-tag.etat-complet{background:var(--ok-soft,#E3F4EA);color:var(--ok)}
+.etat-tag.etat-cours{background:#E3EEFB;color:#1F5FBF}
 .ech-alerte{display:inline-block;font-size:11px;font-weight:700;color:var(--warn);background:var(--warn-soft);padding:1px 8px;border-radius:999px;margin:3px 0 2px}
 .cat-badge{display:inline-block;vertical-align:middle;font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.02em;padding:1px 7px;border-radius:999px;margin-left:4px}
 .cat-badge.administratif{background:#EDE7FF;color:#5B3FB8}
@@ -823,7 +826,7 @@ function itemListe(p){
     echListe(p).map(([k,l,th])=>{const s=echSt(p,k,th);return `<i class="dot st-${s.k}" title="${l} : ${s.t}"></i>`}).join("")+(avARegler(p)?`<i class="dot st-warn" title="Avenant à faire signer"></i>`:"");
   return `<div class="li-row"><button class="li ${act?"active":""}" data-open="${p.id}" aria-current="${act}">
     <div class="av">${initials(p.nom)}</div>
-    <div class="li-t"><b>${esc(p.nom)}${estAdmin(p)?" "+badgeCat(p):""}</b><span>${p.embauche?"Embauché(e) le "+fmt(p.embauche):"&nbsp;"}${(()=>{const r=!pr.done&&derniereRel(p);return r?" · relancé(e) le "+fmt(r.d)+" ("+(REL_T[r.t]||REL_T.mail)[1].toLowerCase()+")":""})()}</span>
+    <div class="li-t"><b>${esc(p.nom)}${estAdmin(p)?" "+badgeCat(p):""}</b><span>${UI.q&&UI.tab==="poste"?`<span class="etat-tag etat-${etatDossier(p)}">${Object.fromEntries(ETATS)[etatDossier(p)]}</span> `:""}${p.embauche?"Embauché(e) le "+fmt(p.embauche):"&nbsp;"}${(()=>{const r=!pr.done&&derniereRel(p);return r?" · relancé(e) le "+fmt(r.d)+" ("+(REL_T[r.t]||REL_T.mail)[1].toLowerCase()+")":""})()}</span>
       ${pr.done&&echAlertes(p).length?`<span class="ech-alerte" title="${echAlertes(p).map(([k,l,th])=>l+" : "+echSt(p,k,th).t).join(" · ")}">⏰ Échéance à surveiller</span>`:""}<div class="li-m"><span class="dots">${dots}</span><span class="mini"><i style="width:${pr.v/pr.t*100}%"></i></span><small>${pr.v}/${pr.t}</small></div></div></button><button class="li-x li-mail" data-mailrel="${p.id}" title="Envoyer un mail de relance à ${esc(p.nom)}" aria-label="Mail de relance à ${esc(p.nom)}">${ICO_MAIL}</button><button class="li-x li-arch" data-archiver="${p.id}" title="Archiver ${esc(p.nom)} (a quitté AID’Aux)" aria-label="Archiver ${esc(p.nom)}">🗄</button><button class="li-x" data-retirer="${p.id}" title="Supprimer ${esc(p.nom)}" aria-label="Supprimer ${esc(p.nom)}">×</button></div>`;
 }
 function listeHTML(l,vide){
@@ -836,6 +839,8 @@ document.addEventListener("input",ev=>{
   UI.q=ev.target.value;
   const w=document.querySelector(".col-list .li-wrap");
   if(w)w.innerHTML=listeHTML(listeOnglet(),"");
+  // pendant une recherche, on cherche dans tous les états : aucune puce d'état n'est sélectionnée
+  document.querySelectorAll(".col-list [data-etat]").forEach(b=>b.setAttribute("aria-pressed",String(!UI.q&&UI.etat===b.dataset.etat)));
 });
 function viewSplit(){
   const l=listeOnglet();
@@ -846,7 +851,7 @@ function viewSplit(){
   if(UI.tab==="poste"){
     const nTodo=byAg(S.poste).filter(todo).length;
     const nE=e=>byAg(S.poste).filter(p=>etatDossier(p)===e).length;
-    head+=`<div class="li-head">${ETATS.map(([e,l])=>`<button class="chip" data-etat="${e}" aria-pressed="${UI.etat===e}">${l} (${nE(e)})</button>`).join("")}</div>`;
+    head+=`<div class="li-head">${ETATS.map(([e,l])=>`<button class="chip" data-etat="${e}" aria-pressed="${!UI.q&&UI.etat===e}">${l} (${nE(e)})</button>`).join("")}</div>`;
   }
   const vide=UI.tab==="archives"?`<div class="empty small">Aucun salarié archivé.</div>`:UI.tab==="arrivees"?`<div class="empty small">Aucune arrivée en cours.<br>Ajoutez un nouveau salarié pour suivre son dossier d’embauche.</div>`
     :`<div class="empty small">${{traiter:"Aucun dossier vide : tous les dossiers ont été commencés.",cours:"Aucun dossier en cours.",complet:"Aucun dossier complet pour l’instant."}[UI.etat]}</div>`;
