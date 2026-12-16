@@ -88,22 +88,9 @@ def _lien(base, jeton):
 
 
 def _signature(base):
-    """Signature AID'AUX (le logo s'affiche si logo.png est présent dans le dépôt)."""
-    import os
-    logo = ""
-    if base and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")):
-        logo = (f'<td style="padding:0 18px 0 0;vertical-align:middle">'
-                f'<img src="{base.rstrip("/")}/logo.png" alt="AID\'Aux" width="100" style="display:block;border:0"></td>'
-                '<td style="border-left:1px solid #333;padding:0 0 0 16px;vertical-align:middle">')
-    else:
-        logo = '<td style="vertical-align:middle">'
-    return ('<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;font-family:\'Segoe UI\',Arial,sans-serif">'
-            f'<tr>{logo}'
-            '<div style="font-weight:bold;font-size:14px;color:#222;margin-bottom:6px">L’équipe AID’AUX</div>'
-            # Pas de lien ici : Brevo réécrit les liens (suivi des clics) et l'anti-spam Xelya classe en
-            # « fraude » un lien dont le texte affiche une adresse différente de sa destination.
-            '<div style="font-size:13px;color:#222">www.aidaux.fr</div>'
-            '</td></tr></table>')
+    """Signature simple, sans logo ni tableau (comme les relances « documents manquants »,
+    que l'anti-spam laisse passer)."""
+    return '<p style="margin:0">L’équipe AID’AUX</p>'
 
 
 def _mail(s, lien, relance=0, base=""):
