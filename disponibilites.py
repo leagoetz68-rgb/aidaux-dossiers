@@ -100,7 +100,9 @@ def _signature(base):
     return ('<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;font-family:\'Segoe UI\',Arial,sans-serif">'
             f'<tr>{logo}'
             '<div style="font-weight:bold;font-size:14px;color:#222;margin-bottom:6px">L’équipe AID’AUX</div>'
-            '<div style="font-size:13px"><a href="https://www.aidaux.fr" style="color:#222;text-decoration:none">https://www.aidaux.fr</a></div>'
+            # Pas de lien ici : Brevo réécrit les liens (suivi des clics) et l'anti-spam Xelya classe en
+            # « fraude » un lien dont le texte affiche une adresse différente de sa destination.
+            '<div style="font-size:13px;color:#222">www.aidaux.fr</div>'
             '</td></tr></table>')
 
 
@@ -129,7 +131,7 @@ def _mail(s, lien, relance=0, base=""):
                "notre convention collective, nous devons procéder à un recensement complet des disponibilités de "
                "l'ensemble de nos salariés.\n\nMerci de compléter ce formulaire avant le 31/01/2027 :\n" + lien
              + "\n\nNous vous remercions par avance pour votre participation et votre collaboration.\n\n"
-               "Bien cordialement,\nL'équipe AID'AUX\nhttps://www.aidaux.fr")
+               "Bien cordialement,\nL'équipe AID'AUX")
     return sujet, texte, html
 
 
