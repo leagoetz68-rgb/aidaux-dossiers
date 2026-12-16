@@ -23,6 +23,7 @@ from flask import Blueprint, Response, jsonify, request, session
 from psycopg2.extras import Json, RealDictCursor
 
 import auth
+import pdf_dispos  # noqa: F401  (export PDF)
 import relances
 
 bp = Blueprint("dispos", __name__)
@@ -332,29 +333,33 @@ def api_lien(sid):
     return jsonify({"ok": True, "lien": _lien(request.url_root, jeton)})
 
 
-@bp.route("/api/dispos/export.csv")
-def api_export():
+@bp.route("/api/dispos/export.pdf")
+def api_export_pdf():
+    """PDF : récapitulatif + une fiche par salarié (ou une seule fiche avec ?sid=)."""
+
+    sid = request.args.get("sid", type=int)
     conn = auth._conn()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""SELECT s.nom AS salarie, s.agence, d.reponse, d.repondu_le, d.modifie_le
                            FROM dossiers_dispos d JOIN dossiers_salaries s ON s.id=d.salarie_id
-                           WHERE d.reponse IS NOT NULL ORDER BY s.nom""")
-            rows = cur.fetchall()
+                           WHERE d.reponse IS NOT NULL""" + (" AND s.id=%s" if sid else "") + " ORDER BY s.nom",
+                        (sid,) if sid else None)
+            rows = []
+            for r in cur.fetchall():
+                r = dict(r)
+                for k in ("repondu_le", "modifie_le"):
+                    r[k] = r[k].astimezone().strftime("%d/%m/%Y") if r[k] else ""
+                rows.append(r)
     finally:
         conn.close()
-    out = io.StringIO()
-    w = csv.writer(out, delimiter=";")
-    w.writerow(["NOM", "PRENOM", "Agence", *[j.capitalize() for j in JOURS], "Week-ends", "Jours fériés",
-                "Identiques chaque semaine", "Organisation si variable", "Certifié", "Signé le", "Répondu le", "Modifié le"])
-    for r in rows:
-        p = r["reponse"] or {}
-        w.writerow([p.get("nom", ""), p.get("prenom", ""), r["agence"], *[p.get(j, "") for j in JOURS],
-                    week_end_txt(p), p.get("feries", ""), "Oui" if p.get("identiques") == "oui" else "Non",
-                    p.get("organisation", ""), "Oui" if p.get("certifie") else "", p.get("signe_le", ""),
-                    _fmt_dt(r["repondu_le"]), _fmt_dt(r["modifie_le"])])
-    return Response("﻿" + out.getvalue(), mimetype="text/csv",
-                    headers={"Content-Disposition": "attachment; filename=disponibilites_2027.csv"})
+    if not rows:
+        return jsonify({"ok": False, "erreur": "Aucune réponse à exporter"}), 404
+    contenu = pdf_dispos.generer(rows, JOURS, week_end_txt, seul=bool(sid))
+    nom = ("disponibilites_2027_" + re.sub(r"[^A-Za-z0-9]+", "_", rows[0]["salarie"]).strip("_") if sid
+           else "disponibilites_2027") + ".pdf"
+    return Response(contenu, mimetype="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename={nom}"})
 
 
 # ---------------------------------------------------------------- formulaire public
