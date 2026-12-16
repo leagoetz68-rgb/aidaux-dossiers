@@ -2156,6 +2156,7 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
       ${r&&DSP_OPEN===x.id?`<div class="dsp-rep"><table>
         <tr><td>NOM / PRENOM</td><td>${esc(r.nom)} ${esc(r.prenom)}</td></tr>
         ${J.map(j=>`<tr><td>${j.charAt(0).toUpperCase()+j.slice(1)}</td><td>${esc(r[j])}</td></tr>`).join("")}
+        <tr><td>Week-ends</td><td>${r.we==="non"?"Ne souhaite pas travailler le week-end":r.we==="oui"?(r.we_freq==="tous"?"Tous les week-ends":r.we_freq==="un_sur_deux"?"Un week-end sur deux"+(r.we_parite?" (semaines "+(r.we_parite==="paire"?"paires":"impaires")+")":""):"Oui"):"—"}</td></tr>
         <tr><td>Jours fériés</td><td>${esc(r.feries)}</td></tr>
         <tr><td>Identiques chaque semaine</td><td>${r.identiques==="oui"?"Oui":"Non"}</td></tr>
         ${r.organisation?`<tr><td>Organisation</td><td>${esc(r.organisation)}</td></tr>`:""}
