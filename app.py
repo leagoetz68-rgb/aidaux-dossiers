@@ -516,7 +516,8 @@ def service_worker():
 
 @app.route("/")
 def index():
-    return render_template("index.html", user_email=session.get("user_email", ""))
+    return render_template("index.html", user_email=session.get("user_email", ""),
+                           acces_dispos=disponibilites._acces_ok())
 
 
 # Modèles Word des entretiens (fichiers .docx à la racine du dépôt), pré-remplis
