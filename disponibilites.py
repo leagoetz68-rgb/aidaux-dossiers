@@ -160,7 +160,7 @@ def week_end_txt(v):
     return "Oui"
 
 
-def _notifier(nom_salarie, v, premiere):
+def _notifier(nom_salarie, v, premiere, sig_url=""):
     """Mail à Magalie et Marie avec toutes les réponses du salarié (un mail par personne, sans copie)."""
     qui = f"{v.get('nom', '')} {v.get('prenom', '')}".strip() or nom_salarie
     sujet = f"Disponibilités {'reçues' if premiere else 'modifiées'} – {qui}"
@@ -171,6 +171,10 @@ def _notifier(nom_salarie, v, premiere):
     if v.get("organisation"):
         lignes.append(("Organisation si variable", v["organisation"]))
     lignes.append(("Validation", "Certifié par le salarié" if v.get("certifie") else ""))
+    lignes.append(("Signature", f"Signé électroniquement le {v.get('signe_le', '')}" if v.get("signature") else ""))
+    sig_html = (f'<p style="margin:14px 0 4px;font-weight:bold">Signature du salarié :</p>'
+                f'<img src="{sig_url}" alt="Signature" width="300" style="border:1px solid #E5E7EB;border-radius:6px">'
+                if sig_url and v.get("signature") else "")
     tr = "".join(
         f'<tr><td style="padding:7px 12px;border-bottom:1px solid #E5E7EB;font-weight:bold;width:40%;vertical-align:top">{escape(k)}</td>'
         f'<td style="padding:7px 12px;border-bottom:1px solid #E5E7EB">{escape(str(x))}</td></tr>' for k, x in lignes)
@@ -179,6 +183,7 @@ def _notifier(nom_salarie, v, premiere):
 <p style="margin:0 0 14px"><b>{escape(qui)}</b> vient {'de compléter' if premiere else 'de modifier'} son formulaire
 « Mise à jour des disponibilités des salariés – 2027 ». Voici ses réponses :</p>
 <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #E5E7EB;min-width:420px">{tr}</table>
+{sig_html}
 <p style="margin:16px 0 0;color:#555;font-size:12.5px">Toutes les réponses sont aussi dans Aid'Aux Dossiers, bouton « Disponibilités ».</p></div>""")
     texte = f"{qui} a {'complété' if premiere else 'modifié'} son formulaire de disponibilités :\n\n" + \
         "\n".join(f"{k} : {x}" for k, x in lignes)
@@ -202,7 +207,7 @@ def _acces_ok():
 @bp.before_request
 def _reserve():
     """Section à part : réservée à Magalie et Marie (sauf le formulaire public des salariés)."""
-    if request.endpoint == "dispos.formulaire":
+    if request.endpoint in ("dispos.formulaire", "dispos.signature"):
         return None
     if not _acces_ok():
         return jsonify({"ok": False, "erreur": "Section réservée à Magalie, Marie et Léa"}), 403
@@ -318,12 +323,12 @@ def api_export():
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
     w.writerow(["NOM", "PRENOM", "Agence", *[j.capitalize() for j in JOURS], "Week-ends", "Jours fériés",
-                "Identiques chaque semaine", "Organisation si variable", "Certifié", "Répondu le", "Modifié le"])
+                "Identiques chaque semaine", "Organisation si variable", "Certifié", "Signé le", "Répondu le", "Modifié le"])
     for r in rows:
         p = r["reponse"] or {}
         w.writerow([p.get("nom", ""), p.get("prenom", ""), r["agence"], *[p.get(j, "") for j in JOURS],
                     week_end_txt(p), p.get("feries", ""), "Oui" if p.get("identiques") == "oui" else "Non",
-                    p.get("organisation", ""), "Oui" if p.get("certifie") else "",
+                    p.get("organisation", ""), "Oui" if p.get("certifie") else "", p.get("signe_le", ""),
                     _fmt_dt(r["repondu_le"]), _fmt_dt(r["modifie_le"])])
     return Response("﻿" + out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": "attachment; filename=disponibilites_2027.csv"})
@@ -378,6 +383,11 @@ textarea{resize:vertical;min-height:70px}
 .day .q{margin:0;font-size:14px;font-weight:500;color:#4B5563}
 .pill{display:inline-block;background:#1B2A6B;color:#fff;border-radius:999px;padding:7px 0;width:110px;text-align:center;font-weight:700;font-size:14px;text-transform:capitalize}
 .cp{margin-top:6px;min-height:18px}
+.sig{position:relative;user-select:none;-webkit-user-select:none;border:1.5px dashed #9AA3BD;border-radius:12px;background:#FAFBFD;height:190px;touch-action:none}
+.err .sig{border-color:#E8583A}
+.sig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;border-radius:12px}
+.sigph{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#B6BDD0;font-size:18px;pointer-events:none}
+.sigbar{display:flex;justify-content:flex-end;margin-top:6px}
 .cpb{background:none;border:none;box-shadow:none;padding:0;color:#0B7A7A;font-size:13px;font-weight:600;cursor:pointer;border-radius:0;text-decoration:underline}
 .cpb:hover{background:none;color:#1B2A6B}
 .cpbox{position:fixed;inset:0;background:rgba(17,24,39,.45);display:grid;place-items:center;z-index:9;padding:16px}
@@ -406,6 +416,20 @@ button:hover{background:#0FA0A0}
 
 
 JS = r"""<script>
+(function(){var c,ctx,dess=false,vide=true,last=null;
+function init(){c=document.getElementById("sigc");if(!c)return;var r=window.devicePixelRatio||1;
+  c.width=c.offsetWidth*r;c.height=c.offsetHeight*r;ctx=c.getContext("2d");ctx.scale(r,r);
+  ctx.lineWidth=2.4;ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#0B1640";
+  function pt(e){var b=c.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}}
+  c.addEventListener("pointerdown",function(e){dess=true;last=pt(e);c.setPointerCapture(e.pointerId);
+    ctx.beginPath();ctx.arc(last.x,last.y,1.1,0,7);ctx.fillStyle="#0B1640";ctx.fill();marque()});
+  c.addEventListener("pointermove",function(e){if(!dess)return;var p=pt(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p});
+  ["pointerup","pointercancel","pointerleave"].forEach(function(t){c.addEventListener(t,function(){dess=false})});
+  document.getElementById("sigclr").addEventListener("click",function(){ctx.clearRect(0,0,c.width,c.height);vide=true;
+    document.getElementById("sigph").style.display="";document.getElementById("sigv").value=""});
+  c.closest("form").addEventListener("submit",function(){document.getElementById("sigv").value=vide?"":c.toDataURL("image/png")})}
+function marque(){vide=false;document.getElementById("sigph").style.display="none"}
+document.addEventListener("DOMContentLoaded",init)})();
 function majWe(){var we=document.querySelector('input[name="we"]:checked'),fr=document.querySelector('input[name="we_freq"]:checked');
   var a=document.getElementById("b_we_freq"),b=document.getElementById("b_we_parite");if(!a)return;
   a.style.display=we&&we.value==="oui"?"":"none";
@@ -523,9 +547,33 @@ def _formulaire(v, erreurs, deja):
     h.append(f'<div class="sec">Validation des informations</div><div class="c"><div class="f{" err" if e else ""}">'
              f'<div class="q">Validation des informations <span class=req>*</span></div>'
              f'<label class="r"><input type="radio" name="certifie" value="1"{" checked" if v.get("certifie") else ""}>{CERTIF}</label>'
-             f'{MSG if e else ""}</div></div>')
+             f'{MSG if e else ""}</div>')
+    e = "signature" in erreurs
+    h.append(f'<div class="f{" err" if e else ""}" style="margin-top:22px"><div class="q">Signature <span class=req>*</span></div>'
+             '<p style="font-size:14px;color:#4B5563;margin:0 0 10px">Signez dans le cadre ci-dessous avec votre doigt ou votre souris.</p>'
+             '<div class="sig"><canvas id="sigc"></canvas><span class="sigph" id="sigph">Signez ici</span></div>'
+             '<div class="sigbar"><button type="button" class="cpb" id="sigclr">Effacer la signature</button></div>'
+             '<input type="hidden" name="signature" id="sigv">'
+             f'{"<div class=msg>Merci de signer pour valider le formulaire.</div>" if e else ""}</div></div>')
     h.append('<div class="bar"><button type="submit">Envoyer</button></div></form>')
     return _page("".join(h))
+
+
+@bp.route("/disponibilites/<jeton>/signature.png")
+def signature(jeton):
+    """Image de la signature (adresse connue seulement du salarié et des destinataires du mail)."""
+    import base64
+    conn = auth._conn()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            d = _salarie_du_jeton(cur, jeton)
+    finally:
+        conn.close()
+    sig = ((d or {}).get("reponse") or {}).get("signature", "")
+    if not sig.startswith("data:image/png;base64,"):
+        return Response(status=404)
+    return Response(base64.b64decode(sig.split(",", 1)[1]), mimetype="image/png",
+                    headers={"Cache-Control": "private, max-age=3600"})
 
 
 @bp.route("/disponibilites/<jeton>", methods=["GET", "POST"])
@@ -563,6 +611,12 @@ def formulaire(jeton):
                 erreurs.add("we_parite")
             if not v["certifie"]:
                 erreurs.add("certifie")
+            sig = str(f.get("signature", ""))
+            if sig.startswith("data:image/png;base64,") and len(sig) < 400000:
+                v["signature"] = sig
+                v["signe_le"] = datetime.datetime.now().strftime("%d/%m/%Y à %H:%M")
+            else:
+                erreurs.add("signature")
             if erreurs:
                 return _formulaire(v, erreurs, deja)
             premiere = d["repondu_le"] is None
@@ -573,7 +627,8 @@ def formulaire(jeton):
         conn.commit()
     finally:
         conn.close()
-    _notifier(d["s_nom"], v, premiere)  # n'empêche jamais l'enregistrement si le mail échoue
+    sig_url = _lien(d["base_url"] or request.url_root, jeton) + "/signature.png"
+    _notifier(d["s_nom"], v, premiere, sig_url)  # n'empêche jamais l'enregistrement si le mail échoue
     return _page('<div class="c done"><div class="big">✅</div><h2>Merci, votre réponse a bien été enregistrée !</h2>'
                  '<p>Vos disponibilités ont été transmises au service administratif AID\'AUX.</p>'
                  f'<p style="margin-top:18px">Besoin de corriger ? <a href="/disponibilites/{escape(jeton)}">Modifier ma réponse</a><br>'
