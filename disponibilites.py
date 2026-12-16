@@ -133,7 +133,7 @@ def _mail(s, lien, relance=0, base=""):
 def _envoyer(dest, sujet, texte, html):
     """Envoi depuis la boîte de Magalie Fux uniquement (réponses chez elle).
     Outlook (Microsoft Graph) si configuré : le mail est rangé dans ses « Éléments envoyés ».
-    Sinon Brevo, au nom de Magalie, réponses vers elle. Aucune copie à personne."""
+    Sinon Brevo, au nom de Magalie, réponses vers elle (copie cachée à elle seule, pour Ximi)."""
     if relances._outlook_actif():
         try:
             relances._envoyer_outlook(dest, sujet, texte, html=html, expediteur=EXPEDITEUR)
@@ -142,7 +142,10 @@ def _envoyer(dest, sujet, texte, html):
             print(f"Outlook en échec ({e}), repli sur Brevo")
     if relances._expediteur_valide_brevo(EXPEDITEUR) is False:
         raise RuntimeError(f"l'adresse {EXPEDITEUR} n'est pas validée comme expéditeur dans Brevo")
-    relances._envoyer_brevo(dest, sujet, texte, html=html, reply_to=EXPEDITEUR,
+    # Copie cachée dans la boîte de Magalie UNIQUEMENT dans ce cas : sans elle, le mail ne serait pas
+    # dans sa boîte Outlook et Ximi (synchronisé avec les boîtes @aidaux.fr) ne l'afficherait pas
+    # dans le bloc « Emails » de la fiche du salarié.
+    relances._envoyer_brevo(dest, sujet, texte, bcc=EXPEDITEUR, html=html, reply_to=EXPEDITEUR,
                             expediteur=(EXPEDITEUR_NOM, EXPEDITEUR))
 
 
@@ -200,6 +203,15 @@ def _notifier(nom_salarie, v, premiere, sig_url=""):
             print(f"Notification disponibilités non envoyée à {dest} : {e}")
 
 
+def _noter_ximi(nom, texte):
+    """Note dans le Journal Ximi du salarié ; ne bloque jamais (renvoie (ok, message))."""
+    try:
+        import ximi_emails
+        return ximi_emails.noter_dans_ximi(nom, texte)
+    except Exception as e:
+        return False, str(e)[:300]
+
+
 def _acces_ok():
     return (session.get("user_email") or "").strip().lower() in ACCES
 
@@ -252,7 +264,7 @@ def api_envoyer():
     if not ids:
         return jsonify({"ok": False, "erreur": "Aucun salarié sélectionné"}), 400
     base = request.url_root
-    envoyes, erreurs = [], []
+    envoyes, erreurs, traces = [], [], []
     conn = auth._conn()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -282,13 +294,24 @@ def api_envoyer():
                                    envoye_le=now(), envoye_a=EXCLUDED.envoye_a""",
                                 (s["id"], jeton, base, s["email"]))
                 envoyes.append(s["nom"])
+                traces.append((s["nom"], s["email"], sujet))
             if envoyes:
                 _feed(cur, f"Lien « Mise à jour des disponibilités » envoyé à {len(envoyes)} salarié(s)",
                       "teal", session.get("user_email"))
         conn.commit()
     finally:
         conn.close()
-    return jsonify({"ok": True, "envoyes": envoyes, "erreurs": erreurs})
+    # Trace dans le Journal Ximi de chaque salarié (comme les autres mails de l'appli)
+    jour = datetime.date.today().strftime("%d/%m/%Y")
+    ximi_ok, ximi_ko = 0, []
+    for nom, email, sujet in traces:
+        ok, msg = _noter_ximi(nom, f"Mail envoyé le {jour} de la part de {EXPEDITEUR_NOM} à {email} – « {sujet} » "
+                                   "avec le lien du formulaire de mise à jour des disponibilités (Aid'Aux Dossiers).")
+        if ok:
+            ximi_ok += 1
+        else:
+            ximi_ko.append(f"{nom} : {msg}")
+    return jsonify({"ok": True, "envoyes": envoyes, "erreurs": erreurs, "ximi": ximi_ok, "ximi_ko": ximi_ko})
 
 
 @bp.route("/api/dispos/lien/<int:sid>", methods=["POST"])
@@ -629,6 +652,13 @@ def formulaire(jeton):
         conn.close()
     sig_url = _lien(d["base_url"] or request.url_root, jeton) + "/signature.png"
     _notifier(d["s_nom"], v, premiere, sig_url)  # n'empêche jamais l'enregistrement si le mail échoue
+    resume = " ; ".join(f"{j.capitalize()} : {v.get(j, '')}" for j in JOURS)
+    _noter_ximi(d["s_nom"],
+                f"Formulaire « Mise à jour des disponibilités 2027 » {'complété' if premiere else 'modifié'} "
+                f"et signé électroniquement le {v.get('signe_le', '')} (Aid'Aux Dossiers). {resume}. "
+                f"Week-ends : {week_end_txt(v)}. Jours fériés : {v.get('feries', '')}. "
+                f"Identiques chaque semaine : {'Oui' if v.get('identiques') == 'oui' else 'Non'}."
+                + (f" Organisation : {v['organisation']}." if v.get("organisation") else ""))
     return _page('<div class="c done"><div class="big">✅</div><h2>Merci, votre réponse a bien été enregistrée !</h2>'
                  '<p>Vos disponibilités ont été transmises au service administratif AID\'AUX.</p>'
                  f'<p style="margin-top:18px">Besoin de corriger ? <a href="/disponibilites/{escape(jeton)}">Modifier ma réponse</a><br>'
