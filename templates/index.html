@@ -643,7 +643,7 @@ function push(p,news){
   // 🎉 confettis quand un dossier devient complet
   const avant=p._etat;p._etat=etatDossier(p);
   if(avant&&avant!=="complet"&&p._etat==="complet"&&!p.archive){setTimeout(()=>{confetti();toast("🎉 Dossier de "+first(p.nom)+" complet !")},250)}
-  const body={manquants:p.manquants,docs:p.docs,classeur:p.classeur,dates:p.dates,ech:p.ech,vie:p.vie,phase:p.phase,categorie:catDe(p),email:p.email||"",embauche:p.embauche||""};
+  const body={nom:p.nom,manquants:p.manquants,docs:p.docs,classeur:p.classeur,dates:p.dates,ech:p.ech,vie:p.vie,phase:p.phase,categorie:catDe(p),email:p.email||"",embauche:p.embauche||""};
   if(news)body.news=news;
   chain=chain.then(()=>api("/api/salaries/"+p.id,{method:"PUT",body:JSON.stringify(body)}))
     .then(j=>{if(j&&j.feed){S.feed=j.feed;renderFeed()}})
@@ -855,7 +855,7 @@ function itemListe(p){
   return `<div class="li-row"><button class="li ${act?"active":""}" data-open="${p.id}" aria-current="${act}">
     <div class="av">${initials(p.nom)}</div>
     <div class="li-t"><b>${esc(p.nom)}${estAdmin(p)?" "+badgeCat(p):""}</b><span>${UI.q&&UI.tab==="poste"?`<span class="etat-tag etat-${etatDossier(p)}">${Object.fromEntries(ETATS)[etatDossier(p)]}</span> `:""}${p.embauche?"Embauché(e) le "+fmt(p.embauche):"&nbsp;"}${(()=>{const r=!pr.done&&derniereRel(p);return r?" · relancé(e) le "+fmt(r.d)+" ("+(REL_T[r.t]||REL_T.mail)[1].toLowerCase()+")":""})()}</span>
-      ${echExpires(p).length?`<span class="ech-alerte expire" title="${echExpires(p).map(([k,l,th])=>l+" : "+echSt(p,k,th).t).join(" · ")}">⏰ ${echExpires(p).map(([,l])=>l).join(", ")} périmé${echExpires(p).length>1?"s":"e"}</span>`:""}${pr.done&&!echExpires(p).length&&echAlertes(p).length?`<span class="ech-alerte" title="${echAlertes(p).map(([k,l,th])=>l+" : "+echSt(p,k,th).t).join(" · ")}">⏰ Échéance à surveiller</span>`:""}<div class="li-m"><span class="dots">${dots}</span><span class="mini"><i style="width:${pr.v/pr.t*100}%"></i></span><small>${pr.v}/${pr.t}</small></div></div></button><button class="li-x li-mail" data-mailrel="${p.id}" title="Envoyer un mail de relance à ${esc(p.nom)}" aria-label="Mail de relance à ${esc(p.nom)}">${ICO_MAIL}</button><button class="li-x li-arch" data-archiver="${p.id}" title="Archiver ${esc(p.nom)} (a quitté AID’Aux)" aria-label="Archiver ${esc(p.nom)}">🗄</button><button class="li-x" data-retirer="${p.id}" title="Supprimer ${esc(p.nom)}" aria-label="Supprimer ${esc(p.nom)}">×</button></div>`;
+      ${echExpires(p).length?`<span class="ech-alerte expire" title="${echExpires(p).map(([k,l,th])=>l+" : "+echSt(p,k,th).t).join(" · ")}">⏰ ${echExpires(p).map(([,l])=>l).join(", ")} périmé${echExpires(p).length>1?"s":"e"}</span>`:""}${pr.done&&!echExpires(p).length&&echAlertes(p).length?`<span class="ech-alerte" title="${echAlertes(p).map(([k,l,th])=>l+" : "+echSt(p,k,th).t).join(" · ")}">⏰ Échéance à surveiller</span>`:""}<div class="li-m"><span class="dots">${dots}</span><span class="mini"><i style="width:${pr.v/pr.t*100}%"></i></span><small>${pr.v}/${pr.t}</small></div></div></button><button class="li-x" data-renommer="${p.id}" title="Modifier le nom de ${esc(p.nom)}" aria-label="Modifier le nom de ${esc(p.nom)}">✎</button><button class="li-x li-mail" data-mailrel="${p.id}" title="Envoyer un mail de relance à ${esc(p.nom)}" aria-label="Mail de relance à ${esc(p.nom)}">${ICO_MAIL}</button><button class="li-x li-arch" data-archiver="${p.id}" title="Archiver ${esc(p.nom)} (a quitté AID’Aux)" aria-label="Archiver ${esc(p.nom)}">🗄</button><button class="li-x" data-retirer="${p.id}" title="Supprimer ${esc(p.nom)}" aria-label="Supprimer ${esc(p.nom)}">×</button></div>`;
 }
 function listeHTML(l,vide){
   if(l.length)return l.map(itemListe).join("");
@@ -1266,7 +1266,7 @@ function fiche(a){
   const thead=`<div class="trow thead"><div class="t-doc"></div><div class="t-pres">Présent</div><div class="t-com">Commentaires</div><div class="t-nc"></div></div>`;
   return `<div class="detail">
    <div class="dhead"><button class="ghost back-m" data-back>← Liste</button><div class="av">${initials(a.nom)}</div>
-     <div style="flex:1;min-width:180px"><h2>${esc(a.nom)}</h2><span style="color:var(--ink2);font-size:13px">${a.embauche?"Embauché(e) le "+fmt(a.embauche):""}${a.phase==="arrivee"?" · arrivée en cours":""}</span>
+     <div style="flex:1;min-width:180px"><h2>${esc(a.nom)} <button class="ghost" data-renommer="${a.id}" title="Modifier le nom" style="font-size:13px;padding:3px 9px;vertical-align:middle">✎ Modifier le nom</button></h2><span style="color:var(--ink2);font-size:13px">${a.embauche?"Embauché(e) le "+fmt(a.embauche):""}${a.phase==="arrivee"?" · arrivée en cours":""}</span>
        <button class="btn light mail-btn" data-mailrel="${a.id}" title="Envoyer un mail de relance au salarié">${ICO_MAIL} Mail de relance</button>
        <div class="cat-switch" role="radiogroup" aria-label="Catégorie">${Object.entries(CATS).map(([c,l])=>`<button class="chip" role="radio" data-setcat="${c}" aria-checked="${catDe(a)===c}" aria-pressed="${catDe(a)===c}">${l}</button>`).join("")}</div></div>
      <div style="text-align:right"><b style="font-family:'Baloo 2';font-size:22px" title="Éléments du dossier vérifiés">${p.v} / ${p.t}</b>${echExpires(a).length?`<br><small class="ech-alerte expire">⏰ À traiter : ${echExpires(a).map(([,l])=>l).join(", ")} périmé${echExpires(a).length>1?"s":"e"}</small>`:""}${p.done&&echAlertes(a).length?`<br><small class="ech-alerte" title="${echAlertes(a).map(([k,l,th])=>l+" : "+echSt(a,k,th).t).join(" · ")}">⏰ ${echAlertes(a).length>1?echAlertes(a).length+" échéances à surveiller":"Échéance à surveiller : "+echAlertes(a)[0][1]}</small>`:""}${avARegler(a)?`<br><small style="color:#B26A00;font-weight:700">✍️ ${a.vie.avenants.filter(x=>!x.signe).length} avenant${a.vie.avenants.filter(x=>!x.signe).length>1?"s":""} à faire signer</small>`:""}</div></div>
@@ -1458,6 +1458,10 @@ document.addEventListener("click",async ev=>{
   }
   if(t.dataset.open){UI.open=t.dataset.open;UI.editor=null;render();if(innerWidth<=900)window.scrollTo({top:document.querySelector(".bar-tabs").offsetTop-10});return}
   if(t.hasAttribute("data-back")){UI.open=null;return render()}
+  if(t.dataset.renommer){const p=find(t.dataset.renommer)||find(+t.dataset.renommer);if(!p)return;
+    const n=(prompt("Nom du salarié (NOM Prénom) :",p.nom)||"").trim().replace(/\s+/g," ");
+    if(!n||n===p.nom)return;const ancien=p.nom;p.nom=n;
+    push(p,{txt:"Nom modifié : "+ancien+" → "+n});render();toast("Nom modifié : "+n);return}
   if(t.dataset.archiver){await archiver(t.dataset.archiver,true);return}
   if(t.dataset.desarchiver){await archiver(t.dataset.desarchiver,false);return}
   if(t.dataset.retirer){
