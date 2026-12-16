@@ -27,7 +27,7 @@ bp = Blueprint("dispos", __name__)
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 RELANCES_JOURS = [3, 7]  # jours après le 1er envoi
-SUJET = "AID'AUX - Mise à jour de vos disponibilités – 2027"
+SUJET = "AID'AUX - Mise à jour des disponibilités des salariés – 2027"
 
 
 def init_db():
@@ -75,24 +75,57 @@ def _lien(base, jeton):
 
 
 def _mail(s, lien, relance=0):
-    prenom = escape(_prenom(s["nom"]))
-    intro = ""
-    sujet = SUJET
+    """Mail envoyé avec le lien personnel (texte validé par la direction)."""
+    sujet = SUJET if not relance else ("Rappel : " if relance == 1 else "2e rappel : ") + SUJET
+    rappel = ""
     if relance:
-        sujet = ("Rappel : " if relance == 1 else "2e rappel : ") + SUJET
-        intro = "<p>Sauf erreur de notre part, nous n'avons pas encore reçu vos disponibilités.</p>"
-    html = f"""<div style="font-family:Verdana,Arial,sans-serif;font-size:14px;color:#222">
-<p>Bonjour {prenom},</p>{intro}
-<p>Dans le cadre de la mise en conformité de nos contrats de travail avec les dispositions de la convention collective applicable, nous procédons à une actualisation des disponibilités de l'ensemble de nos salariés.</p>
-<p>Merci de bien vouloir compléter le formulaire ci-dessous. Les disponibilités communiquées serviront de base à l'établissement d'un avenant à votre contrat de travail, que nous souhaitons faire prendre effet au plus tard le <b>1er février 2027</b>.</p>
-<p style="margin:22px 0"><a href="{lien}" style="background:#1B2A6B;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Renseigner mes disponibilités</a></p>
-<p>Ce lien vous est personnel. Vous pourrez le rouvrir pour modifier ou corriger vos réponses.<br>
-<small>Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur : {lien}</small></p>
-<p>Bien cordialement,<br>Le service administratif AID'Aux</p></div>"""
-    texte = (f"Bonjour {_prenom(s['nom'])},\n\n"
-             + ("Sauf erreur de notre part, nous n'avons pas encore reçu vos disponibilités.\n\n" if relance else "")
-             + "Merci de renseigner vos disponibilités 2027 via ce lien personnel :\n" + lien
-             + "\n\nBien cordialement,\nLe service administratif AID'Aux")
+        rappel = ('<tr><td style="padding:0 0 18px"><div style="background:#FDE9E3;border-left:4px solid #E8583A;'
+                  'border-radius:6px;padding:12px 14px;color:#9A3412">Sauf erreur de notre part, nous n\'avons pas '
+                  'encore reçu votre formulaire. Merci de le compléter dès que possible.</div></td></tr>')
+    P = 'style="margin:0 0 14px;line-height:1.55"'
+    html = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background:#F1F3F9">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F3F9"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="620" cellpadding="0" cellspacing="0" style="max-width:620px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;font-size:14px;color:#1F2937">
+<tr><td style="background:#1B2A6B;padding:22px 32px">
+  <div style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:.5px">AID'AUX</div>
+  <div style="font-size:14px;color:#BFE9E9;margin-top:4px">Mise à jour des disponibilités des salariés – 2027</div>
+</td></tr>
+<tr><td style="height:4px;background:#13B3B3;font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:30px 32px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+{rappel}
+<tr><td>
+<p {P}>Bonjour à toutes et à tous,</p>
+<p {P}>Dans le cadre de la mise à jour de nos contrats de travail et afin de répondre aux dispositions de notre convention collective, nous devons procéder à un recensement complet des disponibilités de l'ensemble de nos salariés.</p>
+<p {P}>Nous vous invitons donc à compléter le formulaire ci-dessous en indiquant précisément vos disponibilités habituelles pour chaque jour de la semaine.</p>
+<p {P}><b>Ces informations serviront de base à l'établissement d'un avenant à votre contrat de travail</b>, précisant les plages horaires durant lesquelles vous pourrez être amenés à intervenir.</p>
+<p {P}>Notre objectif est de pouvoir mettre à jour l'ensemble des contrats avec une prise d'effet, dans la mesure du possible, au 1er février 2027.</p>
+<p {P}>Nous vous demandons d'être particulièrement attentifs à vos réponses et de renseigner des disponibilités réalistes, correspondant à vos possibilités habituelles de travail.</p>
+<p {P}>Merci de compléter ce formulaire <b>avant le 31/01/2027</b>.</p>
+</td></tr>
+<tr><td align="center" style="padding:10px 0 26px">
+  <a href="{lien}" style="display:inline-block;background:#13B3B3;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:14px 30px;border-radius:8px">Pour accéder au formulaire, cliquez ici !</a>
+</td></tr>
+<tr><td>
+<p {P}>Nous vous remercions par avance pour votre participation et votre collaboration.</p>
+<p style="margin:0 0 22px;line-height:1.55">Bien cordialement,</p>
+</td></tr>
+<tr><td style="border-left:3px solid #1B2A6B;padding:2px 0 2px 14px">
+  <div style="font-weight:700;color:#1B2A6B;font-size:15px">L'équipe AID'AUX</div>
+</td></tr>
+</table></td></tr>
+<tr><td style="padding:22px 32px 26px;font-size:11.5px;color:#6B7280;line-height:1.5">
+  Ce lien vous est personnel : vous pouvez le rouvrir à tout moment pour modifier ou corriger vos réponses.<br>
+  Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br><a href="{lien}" style="color:#1B2A6B;word-break:break-all">{lien}</a>
+</td></tr>
+</table></td></tr></table></body></html>"""
+    texte = ("Bonjour à toutes et à tous,\n\n"
+             + ("Sauf erreur de notre part, nous n'avons pas encore reçu votre formulaire.\n\n" if relance else "")
+             + "Dans le cadre de la mise à jour de nos contrats de travail et afin de répondre aux dispositions de "
+               "notre convention collective, nous devons procéder à un recensement complet des disponibilités de "
+               "l'ensemble de nos salariés.\n\nMerci de compléter ce formulaire avant le 31/01/2027 :\n" + lien
+             + "\n\nNous vous remercions par avance pour votre participation et votre collaboration.\n\n"
+               "Bien cordialement,\nL'équipe AID'AUX")
     return sujet, texte, html
 
 
@@ -277,22 +310,56 @@ CERTIF = ("Je certifie que les informations communiquées dans ce formulaire son
           "disponibilités habituelles. Je comprends que ces informations serviront de base à l'établissement "
           "d'un avenant à mon contrat de travail, qui me sera soumis pour signature.")
 
-CSS = """*{box-sizing:border-box}body{margin:0;background:#EDEBF8;font-family:Roboto,Arial,sans-serif;color:#202124}
-.w{max-width:680px;margin:0 auto;padding:12px 12px 40px}.c{background:#fff;border:1px solid #dadce0;border-radius:8px;padding:22px 24px;margin-top:12px}
-.c.t{border-top:10px solid #1B2A6B}.c.err{border-color:#d93025}h1{font-size:28px;font-weight:400;margin:0 0 14px;line-height:1.35}h1 b{font-weight:700}
-.c p,.c li{font-size:14.5px;line-height:1.45}.q{font-size:16px;margin:0 0 14px}.req{color:#d93025}
-input[type=text],textarea{width:100%;border:none;border-bottom:1px solid #dadce0;font:inherit;font-size:14.5px;padding:8px 0;outline:none;background:none}
-input[type=text]:focus,textarea:focus{border-bottom:2px solid #1B2A6B}textarea{resize:vertical;min-height:36px}
-label.r{display:flex;gap:12px;align-items:flex-start;margin:10px 0;font-size:14.5px;cursor:pointer}label.r input{flex:none;margin-top:3px;width:18px;height:18px;accent-color:#1B2A6B}
-.msg{color:#d93025;font-size:12.5px;margin-top:8px}.st{font-size:20px;margin:0 0 8px}
-.bar{display:flex;align-items:center;gap:16px;margin-top:16px}button{background:#1B2A6B;color:#fff;border:none;border-radius:4px;padding:10px 24px;font:inherit;font-weight:500;cursor:pointer}
-.ok{border-left:6px solid #13B3B3}.note{font-size:13px;color:#5f6368;margin-top:10px}.small{font-size:12px;color:#5f6368;text-align:center;margin-top:18px}"""
+CSS = """*{box-sizing:border-box}
+body{margin:0;background:#F1F3F9;font-family:'Segoe UI',Roboto,Arial,sans-serif;color:#1F2937;-webkit-font-smoothing:antialiased}
+.hd{background:linear-gradient(135deg,#1B2A6B 0%,#2A3F9E 100%);color:#fff;padding:34px 16px 70px;text-align:center}
+.logo{display:inline-flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.6px;font-size:15px;color:#BFE9E9;text-transform:uppercase}
+.logo i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#fff;color:#1B2A6B;font-style:normal;font-size:18px}
+.hd h1{font-size:30px;line-height:1.25;margin:16px auto 6px;max-width:640px;font-weight:700}
+.hd p{margin:0;color:#C7D2FE;font-size:15px}
+.w{max-width:720px;margin:-46px auto 0;padding:0 14px 48px}
+.c{background:#fff;border-radius:16px;padding:26px 28px;margin-top:16px;box-shadow:0 1px 3px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.05);border:1px solid #E5E7EB}
+.c p,.c li{font-size:15px;line-height:1.6;margin:0 0 12px}.c ul{padding-left:20px;margin:0}
+.imp{background:#ECFBFB;border-left:4px solid #13B3B3;border-radius:10px;padding:14px 18px;margin:6px 0 14px}
+.imp b.t{display:block;color:#0B7A7A;margin-bottom:6px}
+.req{color:#E8583A}.reqn{font-size:13.5px;color:#E8583A;margin-top:4px}
+.sec{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;letter-spacing:1.2px;color:#1B2A6B;text-transform:uppercase;margin:34px 4px 0}
+.sec:after{content:"";flex:1;height:1px;background:#D7DBE8}
+.q{font-size:16px;font-weight:600;color:#111827;margin:0 0 10px;line-height:1.45}
+.f{margin-bottom:22px}.f:last-child{margin-bottom:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+input[type=text],textarea{width:100%;border:1.5px solid #D7DBE8;border-radius:10px;font:inherit;font-size:15px;padding:11px 14px;outline:none;background:#FAFBFD;transition:.15s}
+input[type=text]:focus,textarea:focus{border-color:#13B3B3;background:#fff;box-shadow:0 0 0 4px rgba(19,179,179,.15)}
+textarea{resize:vertical;min-height:70px}
+.day{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center;padding:12px 0;border-top:1px solid #EEF0F5}
+.day:first-of-type{border-top:none}
+.day .q{margin:0;font-size:14px;font-weight:500;color:#4B5563}
+.pill{display:inline-block;background:#1B2A6B;color:#fff;border-radius:999px;padding:7px 0;width:110px;text-align:center;font-weight:700;font-size:14px;text-transform:capitalize}
+.dayq{grid-column:1/3;margin:-4px 0 0}
+.ex{background:#F5F7FC;border-radius:10px;padding:10px 14px;font-size:14px;color:#374151}
+label.r{display:flex;gap:12px;align-items:flex-start;margin:10px 0 0;padding:13px 16px;border:1.5px solid #D7DBE8;border-radius:12px;font-size:15px;line-height:1.5;cursor:pointer;transition:.15s}
+label.r:hover{border-color:#13B3B3}label.r:has(input:checked){border-color:#13B3B3;background:#ECFBFB}
+label.r input{flex:none;margin-top:3px;width:18px;height:18px;accent-color:#13B3B3}
+.err input[type=text],.err textarea,.err label.r{border-color:#E8583A}
+.msg{color:#E8583A;font-size:13px;margin-top:7px;font-weight:500}
+.alert{background:#FDE9E3;color:#9A3412;border-radius:12px;padding:12px 16px;margin-top:16px;font-size:14.5px}
+.ok{background:#ECFBFB;color:#0B5F5F;border-radius:12px;padding:14px 18px;margin-top:16px;font-size:14.5px;border:1px solid #BFE9E9}
+.bar{display:flex;justify-content:center;margin-top:26px}
+button{background:#13B3B3;color:#fff;border:none;border-radius:12px;padding:15px 46px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(19,179,179,.35)}
+button:hover{background:#0FA0A0}
+.done{text-align:center;padding:40px 28px}.done .big{font-size:54px}.done h2{color:#1B2A6B;margin:10px 0 8px}
+.done a{color:#1B2A6B;font-weight:600}
+.small{font-size:12px;color:#9CA3AF;text-align:center;margin-top:26px}
+@media(max-width:600px){.hd h1{font-size:23px}.c{padding:20px 18px}.grid2{grid-template-columns:1fr}.day{grid-template-columns:1fr;gap:8px}.dayq{grid-column:1}}"""
 
 
 def _page(corps):
     return f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>AID'AUX - Mise à jour des disponibilités – 2027</title>
-<style>{CSS}</style></head><body><div class="w">{corps}<p class="small">AID'AUX · Aid'Aux Dossiers</p></div></body></html>"""
+<style>{CSS}</style></head><body>
+<div class="hd"><div class="logo"><i>A</i>AID'AUX</div>
+<h1>Mise à jour des disponibilités des salariés – 2027</h1></div>
+<div class="w">{corps}<p class="small">AID'AUX · formulaire sécurisé et personnel</p></div></body></html>"""
 
 
 def _salarie_du_jeton(cur, jeton):
@@ -304,43 +371,56 @@ def _salarie_du_jeton(cur, jeton):
 
 
 def _formulaire(v, erreurs, deja):
+    MSG = '<div class="msg">Cette question est obligatoire.</div>'
+
     def champ(cle, question, requis=True, multi=False):
         e = cle in erreurs
         val = escape(str(v.get(cle, "")))
         input_ = (f'<textarea name="{cle}" rows="2" placeholder="Votre réponse">{val}</textarea>' if multi
                   else f'<input type="text" name="{cle}" value="{val}" placeholder="Votre réponse">')
-        return (f'<div class="c{" err" if e else ""}"><div class="q">{question}'
-                f'{" <span class=req>*</span>" if requis else ""}</div>{input_}'
-                f'{"<div class=msg>ⓘ Cette question est obligatoire.</div>" if e else ""}</div>')
+        return (f'<div class="f{" err" if e else ""}"><div class="q">{question}'
+                f'{" <span class=req>*</span>" if requis else ""}</div>{input_}{MSG if e else ""}</div>')
 
     ident = v.get("identiques", "")
-    html = [f'<div class="c t"><h1>AID\'AUX -  <b>Mise à jour des disponibilités des salariés – 2027</b></h1>{INTRO}'
-            '<hr style="border:none;border-top:1px solid #dadce0;margin:16px -24px 12px">'
-            '<div class="req" style="font-size:14px">* Indique une question obligatoire</div></div>']
+    intro = INTRO.replace("<p><b>Important :</b></p>\n<ul>", '<div class="imp"><b class="t">Important :</b><ul>') \
+                 .replace("</ul>\n<p>Nous vous remercions", "</ul></div>\n<p>Nous vous remercions")
+    h = [f'<div class="c">{intro}<div class="reqn">* Indique une question obligatoire</div></div>']
     if deja:
-        html.append(f'<div class="c ok">✅ Vous avez déjà envoyé vos disponibilités le {deja}. '
-                    'Vous pouvez les modifier ci-dessous puis cliquer de nouveau sur « Envoyer ».</div>')
-    html.append('<form method="post" novalidate>')
-    html.append(champ("nom", "NOM"))
-    html.append(champ("prenom", "PRENOM"))
-    html.append(f'<div class="c"><div class="st">VOS DISPONIBILITES</div>{SECTION}</div>')
+        h.append(f'<div class="ok">✅ Vous avez déjà envoyé vos disponibilités le <b>{deja}</b>. '
+                 'Vous pouvez les modifier ci-dessous puis cliquer de nouveau sur « Envoyer ».</div>')
+    if erreurs:
+        h.append('<div class="alert">Certaines questions obligatoires ne sont pas remplies : elles sont signalées en rouge.</div>')
+    h.append('<form method="post" novalidate>')
+    h.append('<div class="sec">Vos informations</div><div class="c"><div class="grid2">'
+             + champ("nom", "NOM") + champ("prenom", "PRENOM") + '</div></div>')
+    sec = SECTION.replace("<p>Exemple : lundi 8h - 12h et 14h - 16h ou 8h - 20h</p>",
+                          '<div class="ex">Exemple : lundi 8h - 12h et 14h - 16h ou 8h - 20h</div>')
+    h.append(f'<div class="sec">Vos disponibilites</div><div class="c">{sec}</div><div class="c">')
     for j in JOURS:
-        html.append(champ(j, f"Quelles sont vos disponibilités habituelles le {j} ?"))
-    html.append(champ("feries", "Acceptez-vous d’effectuer des interventions les jours fériés, qu’ils tombent en "
-                                "semaine (du lundi au vendredi) ou durant le week-end ?", multi=True))
+        e = j in erreurs
+        val = escape(str(v.get(j, "")))
+        h.append(f'<div class="day{" err" if e else ""}"><span class="pill">{j}</span>'
+                 f'<div><div class="q" style="margin-bottom:6px">Quelles sont vos disponibilités habituelles le {j} ? <span class=req>*</span></div>'
+                 f'<input type="text" name="{j}" value="{val}" placeholder="Votre réponse">{MSG if e else ""}</div></div>')
+    h.append('</div>')
+    h.append('<div class="sec">Organisation</div><div class="c">')
+    h.append(champ("feries", "Acceptez-vous d’effectuer des interventions les jours fériés, qu’ils tombent en "
+                             "semaine (du lundi au vendredi) ou durant le week-end ?", multi=True))
     e = "identiques" in erreurs
-    html.append(f'<div class="c{" err" if e else ""}"><div class="q">Vos disponibilités sont-elles identiques chaque semaine ? <span class=req>*</span></div>'
-                f'<label class="r"><input type="radio" name="identiques" value="oui"{" checked" if ident == "oui" else ""}>Oui, mes disponibilités sont identiques chaque semaine.</label>'
-                f'<label class="r"><input type="radio" name="identiques" value="non"{" checked" if ident == "non" else ""}>Non, mes disponibilités varient selon les semaines.</label>'
-                f'{"<div class=msg>ⓘ Cette question est obligatoire.</div>" if e else ""}</div>')
-    html.append(champ("organisation", "Si elles varient, merci de nous expliquer selon quelle organisation",
-                      requis=False, multi=True))
+    h.append(f'<div class="f{" err" if e else ""}"><div class="q">Vos disponibilités sont-elles identiques chaque semaine ? <span class=req>*</span></div>'
+             f'<label class="r"><input type="radio" name="identiques" value="oui"{" checked" if ident == "oui" else ""}>Oui, mes disponibilités sont identiques chaque semaine.</label>'
+             f'<label class="r"><input type="radio" name="identiques" value="non"{" checked" if ident == "non" else ""}>Non, mes disponibilités varient selon les semaines.</label>'
+             f'{MSG if e else ""}</div>')
+    h.append(champ("organisation", "Si elles varient, merci de nous expliquer selon quelle organisation",
+                   requis=False, multi=True))
+    h.append('</div>')
     e = "certifie" in erreurs
-    html.append(f'<div class="c{" err" if e else ""}"><div class="q"><b>Validation des informations</b> <span class=req>*</span></div>'
-                f'<label class="r"><input type="radio" name="certifie" value="1"{" checked" if v.get("certifie") else ""}>{CERTIF}</label>'
-                f'{"<div class=msg>ⓘ Cette question est obligatoire.</div>" if e else ""}</div>')
-    html.append('<div class="bar"><button type="submit">Envoyer</button></div></form>')
-    return _page("".join(html))
+    h.append(f'<div class="sec">Validation des informations</div><div class="c"><div class="f{" err" if e else ""}">'
+             f'<div class="q">Validation des informations <span class=req>*</span></div>'
+             f'<label class="r"><input type="radio" name="certifie" value="1"{" checked" if v.get("certifie") else ""}>{CERTIF}</label>'
+             f'{MSG if e else ""}</div></div>')
+    h.append('<div class="bar"><button type="submit">Envoyer</button></div></form>')
+    return _page("".join(h))
 
 
 @bp.route("/disponibilites/<jeton>", methods=["GET", "POST"])
@@ -375,7 +455,7 @@ def formulaire(jeton):
         conn.commit()
     finally:
         conn.close()
-    return _page(f'<div class="c t"><h1>AID\'AUX -  <b>Mise à jour des disponibilités des salariés – 2027</b></h1>'
-                 '<p>✅ Votre réponse a bien été enregistrée. Merci !</p>'
-                 f'<p class="note">Besoin de corriger ? <a href="/disponibilites/{escape(jeton)}">Modifier ma réponse</a> '
-                 '(le lien reçu par mail reste valable).</p></div>')
+    return _page('<div class="c done"><div class="big">✅</div><h2>Merci, votre réponse a bien été enregistrée !</h2>'
+                 '<p>Vos disponibilités ont été transmises au service administratif AID\'AUX.</p>'
+                 f'<p style="margin-top:18px">Besoin de corriger ? <a href="/disponibilites/{escape(jeton)}">Modifier ma réponse</a><br>'
+                 '<small style="color:#6B7280">Le lien reçu par mail reste valable.</small></p></div>')
