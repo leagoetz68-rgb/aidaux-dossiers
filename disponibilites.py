@@ -74,58 +74,49 @@ def _lien(base, jeton):
     return base.rstrip("/") + "/disponibilites/" + jeton
 
 
-def _mail(s, lien, relance=0):
-    """Mail envoyé avec le lien personnel (texte validé par la direction)."""
+def _signature(base):
+    """Signature AID'AUX (le logo s'affiche si logo.png est présent dans le dépôt)."""
+    import os
+    logo = ""
+    if base and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")):
+        logo = (f'<td style="padding:0 18px 0 0;vertical-align:middle">'
+                f'<img src="{base.rstrip("/")}/logo.png" alt="AID\'Aux" width="100" style="display:block;border:0"></td>'
+                '<td style="border-left:1px solid #333;padding:0 0 0 16px;vertical-align:middle">')
+    else:
+        logo = '<td style="vertical-align:middle">'
+    return ('<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;font-family:\'Segoe UI\',Arial,sans-serif">'
+            f'<tr>{logo}'
+            '<div style="font-weight:bold;font-size:14px;color:#222;margin-bottom:6px">L’équipe AID’AUX</div>'
+            '<div style="font-size:13px"><a href="https://www.aidaux.fr" style="color:#222;text-decoration:none">https://www.aidaux.fr</a></div>'
+            '</td></tr></table>')
+
+
+def _mail(s, lien, relance=0, base=""):
+    """Mail envoyé avec le lien personnel : sobre, comme un mail Outlook."""
     sujet = SUJET if not relance else ("Rappel : " if relance == 1 else "2e rappel : ") + SUJET
-    rappel = ""
-    if relance:
-        rappel = ('<tr><td style="padding:0 0 18px"><div style="background:#FDE9E3;border-left:4px solid #E8583A;'
-                  'border-radius:6px;padding:12px 14px;color:#9A3412">Sauf erreur de notre part, nous n\'avons pas '
-                  'encore reçu votre formulaire. Merci de le compléter dès que possible.</div></td></tr>')
-    P = 'style="margin:0 0 14px;line-height:1.55"'
-    html = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head>
-<body style="margin:0;padding:0;background:#F1F3F9">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F3F9"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="620" cellpadding="0" cellspacing="0" style="max-width:620px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;font-size:14px;color:#1F2937">
-<tr><td style="background:#1B2A6B;padding:22px 32px">
-  <div style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:.5px">AID'AUX</div>
-  <div style="font-size:14px;color:#BFE9E9;margin-top:4px">Mise à jour des disponibilités des salariés – 2027</div>
-</td></tr>
-<tr><td style="height:4px;background:#13B3B3;font-size:0;line-height:0">&nbsp;</td></tr>
-<tr><td style="padding:30px 32px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-{rappel}
-<tr><td>
+    P = 'style="margin:0 0 12px"'
+    rappel = (f"<p {P}>Sauf erreur de notre part, nous n'avons pas encore reçu votre formulaire. "
+              "Merci de le compléter dès que possible.</p>") if relance else ""
+    html = f"""<div style="font-family:'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.45;color:#000">
 <p {P}>Bonjour à toutes et à tous,</p>
-<p {P}>Dans le cadre de la mise à jour de nos contrats de travail et afin de répondre aux dispositions de notre convention collective, nous devons procéder à un recensement complet des disponibilités de l'ensemble de nos salariés.</p>
+{rappel}<p {P}>Dans le cadre de la mise à jour de nos contrats de travail et afin de répondre aux dispositions de notre convention collective, nous devons procéder à un recensement complet des disponibilités de l'ensemble de nos salariés.</p>
 <p {P}>Nous vous invitons donc à compléter le formulaire ci-dessous en indiquant précisément vos disponibilités habituelles pour chaque jour de la semaine.</p>
 <p {P}><b>Ces informations serviront de base à l'établissement d'un avenant à votre contrat de travail</b>, précisant les plages horaires durant lesquelles vous pourrez être amenés à intervenir.</p>
 <p {P}>Notre objectif est de pouvoir mettre à jour l'ensemble des contrats avec une prise d'effet, dans la mesure du possible, au 1er février 2027.</p>
 <p {P}>Nous vous demandons d'être particulièrement attentifs à vos réponses et de renseigner des disponibilités réalistes, correspondant à vos possibilités habituelles de travail.</p>
-<p {P}>Merci de compléter ce formulaire <b>avant le 31/01/2027</b>.</p>
-</td></tr>
-<tr><td align="center" style="padding:10px 0 26px">
-  <a href="{lien}" style="display:inline-block;background:#13B3B3;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:14px 30px;border-radius:8px">Pour accéder au formulaire, cliquez ici !</a>
-</td></tr>
-<tr><td>
+<p {P}>Merci de compléter ce formulaire avant le 31/01/2027.</p>
+<p {P}><a href="{lien}" style="color:#0000EE;text-decoration:underline;font-size:15px">Pour accéder au formulaire, cliquez ici !</a></p>
 <p {P}>Nous vous remercions par avance pour votre participation et votre collaboration.</p>
-<p style="margin:0 0 22px;line-height:1.55">Bien cordialement,</p>
-</td></tr>
-<tr><td style="border-left:3px solid #1B2A6B;padding:2px 0 2px 14px">
-  <div style="font-weight:700;color:#1B2A6B;font-size:15px">L'équipe AID'AUX</div>
-</td></tr>
-</table></td></tr>
-<tr><td style="padding:22px 32px 26px;font-size:11.5px;color:#6B7280;line-height:1.5">
-  Ce lien vous est personnel : vous pouvez le rouvrir à tout moment pour modifier ou corriger vos réponses.<br>
-  Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br><a href="{lien}" style="color:#1B2A6B;word-break:break-all">{lien}</a>
-</td></tr>
-</table></td></tr></table></body></html>"""
+<p {P}>Bien cordialement,</p>
+{_signature(base)}
+</div>"""
     texte = ("Bonjour à toutes et à tous,\n\n"
              + ("Sauf erreur de notre part, nous n'avons pas encore reçu votre formulaire.\n\n" if relance else "")
              + "Dans le cadre de la mise à jour de nos contrats de travail et afin de répondre aux dispositions de "
                "notre convention collective, nous devons procéder à un recensement complet des disponibilités de "
                "l'ensemble de nos salariés.\n\nMerci de compléter ce formulaire avant le 31/01/2027 :\n" + lien
              + "\n\nNous vous remercions par avance pour votre participation et votre collaboration.\n\n"
-               "Bien cordialement,\nL'équipe AID'AUX")
+               "Bien cordialement,\nL'équipe AID'AUX\nhttps://www.aidaux.fr")
     return sujet, texte, html
 
 
@@ -187,7 +178,7 @@ def api_envoyer():
                 d = cur.fetchone()
                 jeton = d["jeton"] if d else secrets.token_urlsafe(24)
                 relance = 1 if d and d["envoye_le"] and not d["repondu_le"] else 0
-                sujet, texte, html = _mail(s, _lien(base, jeton), relance)
+                sujet, texte, html = _mail(s, _lien(base, jeton), relance, base)
                 try:
                     _envoyer(s["email"], sujet, texte, html)
                 except Exception as e:
@@ -271,7 +262,7 @@ def lancer_relances_dispos():
                 if jours < RELANCES_JOURS[d["nb_relances"]] or not d["email"] or not d["base_url"]:
                     continue
                 n = d["nb_relances"] + 1
-                sujet, texte, html = _mail(d, _lien(d["base_url"], d["jeton"]), n)
+                sujet, texte, html = _mail(d, _lien(d["base_url"], d["jeton"]), n, d["base_url"])
                 try:
                     _envoyer(d["email"], sujet, texte, html)
                 except Exception as e:
