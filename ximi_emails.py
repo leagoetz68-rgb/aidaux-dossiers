@@ -60,45 +60,72 @@ def _salaries(cur):
     return cur.fetchall()
 
 
-def _correspond(nom_salarie, agents):
-    """Retrouve l'agent Ximi d'un salarié (nom identique, sinon tous les mots inclus, si unique)."""
+def _est_inactif(a):
+    """Fiche Ximi inactive (Statut « Inactif », IsActive False, sortie…)."""
+    for k, v in (a or {}).items():
+        kl = k.lower()
+        if kl in ("isactive", "active", "actif") and v is False:
+            return True
+        if "statu" in kl and isinstance(v, str) and "inacti" in v.lower():
+            return True
+        if "statu" in kl and isinstance(v, dict) and "inacti" in str(v).lower():
+            return True
+    return False
+
+
+def _departager(cands, email=None):
+    """Plusieurs fiches Ximi au même nom (ex. une ancienne fiche inactive dans une autre entité) :
+    on garde celle qui a la même adresse mail, sinon la seule fiche active."""
+    if len(cands) <= 1:
+        return cands[0] if cands else None
+    email = (email or "").strip().lower()
+    if email:
+        memes = []
+        for a in cands:
+            m = _trouver_email(a)
+            if m is None and a.get("Id") is not None:
+                try:
+                    m = _trouver_email(ximi.get(f"api/agents/{a['Id']}"))
+                except Exception:
+                    m = None
+            if m == email:
+                memes.append(a)
+        if len(memes) == 1:
+            return memes[0]
+        if memes:
+            cands = memes
+    actifs = [a for a in cands if not _est_inactif(a)]
+    if len(actifs) == 1:
+        return actifs[0]
+    # Toujours ambigu : on regarde le détail de chaque fiche (le statut n'est pas toujours dans la liste)
+    actifs = []
+    for a in cands:
+        try:
+            d = ximi.get(f"api/agents/{a['Id']}")
+        except Exception:
+            d = a
+        if not _est_inactif(d):
+            actifs.append(a)
+    return actifs[0] if len(actifs) == 1 else None
+
+
+def _correspond(nom_salarie, agents, email=None):
+    """Retrouve l'agent Ximi d'un salarié (nom identique, sinon tous les mots inclus).
+    Si plusieurs fiches portent ce nom, on départage par l'adresse mail puis par le statut actif."""
     k = _cle(nom_salarie)
     exacts = [a for a in agents if _cle(_nom_agent(a)) == k]
-    if len(exacts) == 1:
-        return exacts[0]
+    if exacts:
+        return _departager(exacts, email)
     mots = k.split(" ")
     inclus = [a for a in agents if all(w in _cle(_nom_agent(a)).split(" ") for w in mots)]
-    if len(inclus) == 1:
-        return inclus[0]
+    if inclus:
+        return _departager(inclus, email)
     # Dernier recours : petite faute de frappe dans le prénom ou le nom (ex. PRESCILLIA / PRESCILLA).
     # On n'accepte que si un seul agent est très proche, pour ne jamais noter chez la mauvaise personne.
     import difflib
     proches = [a for a in agents
                if difflib.SequenceMatcher(None, k, _cle(_nom_agent(a))).ratio() >= 0.95]
-    return proches[0] if len(proches) == 1 else None
-
-
-def emails_ximi(salaries):
-    """Renvoie [{nom, mail, salarie_id}] pour les salariés retrouvés dans Ximi avec un email."""
-    agents = ximi.get_all("api/agents")
-    out = []
-    for s in salaries:
-        a = _correspond(s["nom"], agents)
-        if not a:
-            continue
-        mail = _trouver_email(a)
-        if not mail and a.get("Id") is not None:
-            try:  # l'email n'est parfois que dans la fiche détaillée
-                mail = _trouver_email(ximi.get(f"api/agents/{a['Id']}"))
-            except Exception:
-                mail = None
-        if mail:
-            out.append({"nom": s["nom"], "mail": mail, "salarie_id": s["id"]})
-    return out
-
-
-# ---- Journal Ximi : chaque relance est aussi notée sur la fiche de l'intervenant ----
-_agents_cache = {"liste": None, "t": 0}
+    return _departager(proches, email) if proches else None
 
 
 def _agents():
@@ -128,12 +155,15 @@ def _envoyer_note(agent_id, texte):
     raise derniere
 
 
-def noter_dans_ximi(nom_salarie, texte):
+def noter_dans_ximi(nom_salarie, texte, email=None):
     """Ajoute une note dans le Journal Ximi du salarié. Renvoie (ok, message) ; ne lève jamais d'erreur."""
     try:
-        a = _correspond(nom_salarie, _agents())
+        a = _correspond(nom_salarie, _agents(), email)
         if not a or a.get("Id") is None:
-            return False, "salarié introuvable dans Ximi"
+            homonymes = [x for x in _agents() if _cle(_nom_agent(x)) == _cle(nom_salarie)]
+            if len(homonymes) > 1:
+                return False, f"{len(homonymes)} fiches Ximi portent ce nom, impossible de savoir laquelle"
+            return False, "salarié introuvable dans Ximi (nom différent ?)"
         _envoyer_note(a["Id"], texte[:2000])
         return True, "noté dans Ximi"
     except Exception as e:
