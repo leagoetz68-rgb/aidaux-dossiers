@@ -2149,7 +2149,7 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
       return `<div class="dsp-li"><input type="checkbox" data-dspsel="${x.id}" ${DSP_SEL.has(x.id)?"checked":""} ${x.email?"":"disabled title='Pas d’adresse mail'"}>
       <div><b>${esc(x.nom)}</b> <span class="dsp-st dsp-${e}">${st[e]}</span>
         <small>${esc(x.agence)} · ${x.email?"✉️ "+esc(x.email):"⚠️ pas d’adresse mail"}${x.envoye_le?" · envoyé le "+fmt(x.envoye_le.slice(0,10)):""}${x.nb_relances?" · "+x.nb_relances+" relance"+(x.nb_relances>1?"s":""):""}${x.repondu_le?" · répondu le "+fmt(x.repondu_le.slice(0,10)):""}${x.modifie_le&&x.modifie_le!==x.repondu_le?" · modifié le "+fmt(x.modifie_le.slice(0,10)):""}</small></div>
-      <div class="dsp-act">${r?`<button class="chip" data-dspvoir="${x.id}">${DSP_OPEN===x.id?"Masquer":"Voir"} la réponse</button>`:""}
+      <div class="dsp-act">${r?`<a class="chip" style="text-decoration:none" href="/api/dispos/export.pdf?sid=${x.id}">PDF</a><button class="chip" data-dspvoir="${x.id}">${DSP_OPEN===x.id?"Masquer":"Voir"} la réponse</button>`:""}
         <button class="chip" data-dsplien="${x.id}" title="Ouvrir le formulaire du salarié (pour le remplir ou le corriger à sa place)">✏️ ${r?"Modifier":"Remplir"}</button>
         <button class="chip" data-dspcopie="${x.id}" title="Copier le lien personnel">🔗 Lien</button>
         ${x.email?`<button class="chip" data-dspenv="${x.id}">${ICO_MAIL} ${x.envoye_le?"Relancer":"Envoyer"}</button>`:""}</div>
@@ -2163,8 +2163,8 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
         <tr><td>Validation</td><td>${r.certifie?"✅ Certifié par le salarié":""}</td></tr>
         <tr><td>Signature</td><td>${r.signature?`<img src="${esc(r.signature)}" alt="Signature" style="max-width:260px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block"><small>Signé le ${esc(r.signe_le||"")}</small>`:"—"}</td></tr></table></div>`:""}</div>`}).join("")
       :`<div class="empty small">Aucun salarié ne correspond.</div>`}</div>
-    <div class="dsp-pied"><span class="mail-info" style="flex:1;min-width:220px">Mails envoyés depuis la boîte de Magalie Fux, sans copie · Magalie et Marie reçoivent un mail à chaque réponse · pas de relance automatique</span>
-      <a class="btn light" href="/api/dispos/export.csv">⬇️ Export Excel (CSV)</a>
+    <div class="dsp-pied"><span class="mail-info" style="flex:1;min-width:220px">Mails envoyés de la part de Magalie Fux, copie cachée à Léa · Magalie et Marie reçoivent un mail à chaque réponse · pas de relance automatique</span>
+      <a class="btn light" href="/api/dispos/export.pdf">Export PDF</a>
       <button class="btn teal" id="dspGo">${ICO_MAIL} Envoyer le lien aux ${DSP_SEL.size} sélectionné${DSP_SEL.size>1?"s":""}</button></div></div>`;
   const q=document.getElementById("dspQ");if(q&&DSP_Q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
 async function dspEnvoyer(ids){if(!ids.length){toast("Sélectionnez au moins un salarié");return}
