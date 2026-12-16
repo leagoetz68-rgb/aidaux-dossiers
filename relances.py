@@ -566,15 +566,10 @@ def cron_relances():
     except Exception as e:
         emails = f"erreur Ximi : {e}"
     traites = lancer_relances()
-    try:  # relances « Mise à jour des disponibilités » (J+3 puis J+7 sans réponse)
-        import disponibilites
-        dispos = disponibilites.lancer_relances_dispos()
-    except Exception as e:
-        dispos = f"erreur : {e}"
     try:  # puis note dans le Journal Ximi ce qui manque encore (seulement si la liste a changé)
         import ximi_emails
         journal = ximi_emails.synchro_manquants()
     except Exception as e:
         journal = f"erreur Ximi : {e}"
     return jsonify({"ok": True, "envoi": "outlook" if _outlook_actif() else "brevo",
-                    "emails_ximi": emails, "traites": traites, "dispos": dispos, "journal_ximi": journal})
+                    "emails_ximi": emails, "traites": traites, "journal_ximi": journal})
