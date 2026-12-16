@@ -7,12 +7,14 @@ Form). Il peut rouvrir le lien pour modifier / corriger ses réponses.
 - Côté appli (connecté) : liste des salariés, envoi du lien, relance, réponses,
   export CSV.
 - Côté salarié (public, via le jeton du lien) : /disponibilites/<jeton>
-- Relances automatiques (Cron du matin) : 3 jours puis 7 jours après l'envoi
-  si le salarié n'a pas répondu (2 relances au maximum).
+- Pas de relance automatique : Magalie relance elle-même depuis la section.
+- Mails envoyés uniquement depuis la boîte de Magalie Fux ; section et réponses
+  réservées à Magalie Fux, Marie Mischel et Léa Goetz (variable DISPOS_ACCES).
 """
 import csv
 import datetime
 import io
+import os
 import re
 import secrets
 from html import escape
@@ -26,7 +28,12 @@ import relances
 bp = Blueprint("dispos", __name__)
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-RELANCES_JOURS = [3, 7]  # jours après le 1er envoi
+# Expéditeur unique des mails de la campagne
+EXPEDITEUR = os.environ.get("DISPOS_EXPEDITEUR", "magalie.fux@aidaux.fr").strip().lower()
+EXPEDITEUR_NOM = os.environ.get("DISPOS_EXPEDITEUR_NOM", "Magalie Fux")
+# Seules ces personnes voient la section et les réponses des salariés
+ACCES = {e.strip().lower() for e in os.environ.get(
+    "DISPOS_ACCES", "magalie.fux@aidaux.fr,marie.mischel@aidaux.fr,lea.goetz@aidaux.fr").split(",") if e.strip()}
 SUJET = "AID'AUX - Mise à jour des disponibilités des salariés – 2027"
 
 
@@ -121,15 +128,38 @@ def _mail(s, lien, relance=0, base=""):
 
 
 def _envoyer(dest, sujet, texte, html):
+    """Envoi depuis la boîte de Magalie Fux uniquement (réponses chez elle).
+    Outlook (Microsoft Graph) si configuré : le mail est rangé dans ses « Éléments envoyés ».
+    Sinon Brevo, au nom de Magalie, réponses vers elle et copie cachée à elle."""
     if relances._outlook_actif():
-        relances._envoyer_outlook(dest, sujet, texte, bcc=relances.COPIE_RH, html=html)
-    else:
-        relances._envoyer_brevo(dest, sujet, texte, bcc=relances.COPIE_RH, html=html)
+        try:
+            relances._envoyer_outlook(dest, sujet, texte, html=html, expediteur=EXPEDITEUR)
+            return
+        except Exception as e:
+            print(f"Outlook en échec ({e}), repli sur Brevo")
+    if relances._expediteur_valide_brevo(EXPEDITEUR) is False:
+        raise RuntimeError(f"l'adresse {EXPEDITEUR} n'est pas validée comme expéditeur dans Brevo")
+    relances._envoyer_brevo(dest, sujet, texte, bcc=EXPEDITEUR, html=html, reply_to=EXPEDITEUR,
+                            expediteur=(EXPEDITEUR_NOM, EXPEDITEUR))
 
 
-def _feed(cur, texte, couleur="teal", auteur=None):
-    cur.execute("INSERT INTO dossiers_feed (texte, couleur, auteur) VALUES (%s, %s, %s)",
-                (texte[:300], couleur, auteur))
+def _acces_ok():
+    return (session.get("user_email") or "").strip().lower() in ACCES
+
+
+@bp.before_request
+def _reserve():
+    """Section à part : réservée à Magalie et Marie (sauf le formulaire public des salariés)."""
+    if request.endpoint == "dispos.formulaire":
+        return None
+    if not _acces_ok():
+        return jsonify({"ok": False, "erreur": "Section réservée à Magalie, Marie et Léa"}), 403
+    return None
+
+
+def _feed(*_args, **_kw):
+    """Section à part : rien n'est publié dans le fil d'actualité commun."""
+    return None
 
 
 # ---------------------------------------------------------------- côté appli
@@ -245,37 +275,6 @@ def api_export():
                     _fmt_dt(r["repondu_le"]), _fmt_dt(r["modifie_le"])])
     return Response("﻿" + out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": "attachment; filename=disponibilites_2027.csv"})
-
-
-# ---------------------------------------------------------------- relances auto
-def lancer_relances_dispos():
-    rapport = []
-    conn = auth._conn()
-    try:
-        with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("""SELECT d.*, s.nom, s.email FROM dossiers_dispos d
-                           JOIN dossiers_salaries s ON s.id=d.salarie_id
-                           WHERE s.actif AND d.envoye_le IS NOT NULL AND d.repondu_le IS NULL
-                             AND d.nb_relances < %s""", (len(RELANCES_JOURS),))
-            for d in cur.fetchall():
-                jours = (datetime.datetime.now(datetime.timezone.utc) - d["envoye_le"]).days
-                if jours < RELANCES_JOURS[d["nb_relances"]] or not d["email"] or not d["base_url"]:
-                    continue
-                n = d["nb_relances"] + 1
-                sujet, texte, html = _mail(d, _lien(d["base_url"], d["jeton"]), n, d["base_url"])
-                try:
-                    _envoyer(d["email"], sujet, texte, html)
-                except Exception as e:
-                    rapport.append(f"{d['nom']} : erreur {e}")
-                    continue
-                cur.execute("UPDATE dossiers_dispos SET nb_relances=%s, relance_le=now() WHERE salarie_id=%s",
-                            (n, d["salarie_id"]))
-                _feed(cur, f"{'1re' if n == 1 else '2e'} relance disponibilités envoyée à {d['nom']}", "coral")
-                rapport.append(f"{d['nom']} : relance {n}")
-        conn.commit()
-    finally:
-        conn.close()
-    return rapport
 
 
 # ---------------------------------------------------------------- formulaire public
