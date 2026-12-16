@@ -31,6 +31,8 @@ JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"
 # Expéditeur unique des mails de la campagne
 EXPEDITEUR = os.environ.get("DISPOS_EXPEDITEUR", "magalie.fux@aidaux.fr").strip().lower()
 EXPEDITEUR_NOM = os.environ.get("DISPOS_EXPEDITEUR_NOM", "Magalie Fux")
+# Copie cachée de chaque mail envoyé aux salariés (pour que Ximi le voie dans une boîte @aidaux.fr)
+COPIE = os.environ.get("DISPOS_COPIE", "lea.goetz@aidaux.fr").strip().lower()
 # Reçoivent un mail avec les réponses dès qu'un salarié envoie (ou modifie) son formulaire
 NOTIF = [e.strip().lower() for e in os.environ.get(
     "DISPOS_NOTIF", "magalie.fux@aidaux.fr,marie.mischel@aidaux.fr").split(",") if e.strip()]
@@ -133,16 +135,16 @@ def _mail(s, lien, relance=0, base=""):
 def _envoyer(dest, sujet, texte, html):
     """Envoi depuis la boîte de Magalie Fux uniquement (réponses chez elle).
     Outlook (Microsoft Graph) si configuré : le mail est rangé dans ses « Éléments envoyés ».
-    Sinon Brevo, au nom de Magalie, réponses vers elle (AUCUNE copie à personne)."""
+    Sinon Brevo, au nom de Magalie, réponses vers elle (copie cachée uniquement à Léa Goetz, pour Ximi)."""
     if relances._outlook_actif():
         try:
-            relances._envoyer_outlook(dest, sujet, texte, html=html, expediteur=EXPEDITEUR)
+            relances._envoyer_outlook(dest, sujet, texte, bcc=COPIE or None, html=html, expediteur=EXPEDITEUR)
             return
         except Exception as e:
             print(f"Outlook en échec ({e}), repli sur Brevo")
     if relances._expediteur_valide_brevo(EXPEDITEUR) is False:
         raise RuntimeError(f"l'adresse {EXPEDITEUR} n'est pas validée comme expéditeur dans Brevo")
-    relances._envoyer_brevo(dest, sujet, texte, html=html, reply_to=EXPEDITEUR,
+    relances._envoyer_brevo(dest, sujet, texte, bcc=COPIE or None, html=html, reply_to=EXPEDITEUR,
                             expediteur=(EXPEDITEUR_NOM, EXPEDITEUR))
 
 
