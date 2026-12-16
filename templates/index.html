@@ -57,7 +57,7 @@ a.ghost{text-decoration:none}
 .ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:7px 12px;color:var(--ink2);font-size:13px}
 .ghost:hover{border-color:var(--ink2)}
 
-.hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
 .gauge{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;color:#fff}
 .gauge svg{flex:none}
 .gauge h3{font-size:18px}
@@ -390,6 +390,15 @@ a.btn{text-decoration:none;display:inline-block}
 .rdv-h h3{margin:0;font-size:19px}
 .rdv-list{overflow:auto;padding:8px}
 .todo-f{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.dsp-li{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:9px 10px;border-radius:10px}
+.dsp-li:hover{background:var(--bg)}.dsp-li small{display:block;color:var(--ink2);font-size:12px}
+.dsp-st{font-size:12px;border-radius:999px;padding:3px 9px;white-space:nowrap}.dsp-ok{background:var(--teal-soft);color:var(--teal-ink)}
+.dsp-wait{background:var(--coral-soft);color:var(--coral)}.dsp-no{background:var(--gray-soft);color:var(--ink2)}
+.dsp-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.dsp-act .chip{padding:4px 10px;font-size:12px}
+.dsp-rep{grid-column:2/4;background:var(--bg);border-radius:10px;padding:10px 12px;font-size:13px}
+.dsp-rep table{border-collapse:collapse;width:100%}.dsp-rep td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.dsp-rep td:first-child{font-weight:600;width:38%}
+.dsp-pied{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)}
 .rdv-li .dot{flex:none}
 .rdv-li{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:none;border:none;border-radius:10px;padding:10px;font:inherit;color:inherit;cursor:pointer}
 .rdv-li:hover{background:var(--bg)}
@@ -521,6 +530,7 @@ textarea.fm-in{resize:vertical;min-height:48px;overflow:hidden;display:block}
     </div>
     <span class="who-me">{{ user_email }}</span>
     <button class="btn light" id="impBtn" title="Récupérer les emails des salariés depuis Ximi">📥 Emails Ximi</button><button class="btn light" id="mailsBtn" title="Historique de tous les mails de rappel envoyés"><svg class="ico-mail" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Mails envoyés</button><button class="btn light" id="xjBtn" title="Noter maintenant dans le Journal Ximi ce qui manque (sinon c’est fait automatiquement chaque matin)">🔄 Journal Ximi</button><input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
+    <button class="btn light" id="dispoBtn" title="Mise à jour des disponibilités des intervenants">🗓️ Disponibilités</button>
     <button class="btn teal" id="addBtn">+ Ajouter un salarié</button>
     <a class="ghost" href="/logout">Se déconnecter</a>
   </div>
@@ -766,7 +776,8 @@ function renderHero(){
   document.getElementById("hero").innerHTML=
    `<div class="gauge total">${ring(pct,"var(--teal)",true)}<div><h3>Toute l’équipe</h3><p>${ok} dossier${ok>1?"s":""} sur ${tot} à jour${pct===100?", bravo":""}</p></div></div>
     <button class="gauge gauge-btn" id="todoBtn" aria-label="Voir la liste des choses à traiter"><div class="bignum" style="color:#FF8A6B">${aT}</div><div><h3>À traiter</h3><p>Échéances proches, expirées ou à renseigner, et dossiers incomplets · <u>voir la liste</u></p></div></button>
-    <button class="gauge gauge-btn" id="rdvBtn" aria-label="Voir les ${rdv} rendez-vous à venir"><div class="bignum" style="color:#C9B8FF">${rdv}</div><div><h3>RDV à venir</h3><p>Médecine du travail et entretiens déjà planifiés · <u>voir la liste</u></p></div></button>`;
+    <button class="gauge gauge-btn" id="rdvBtn" aria-label="Voir les ${rdv} rendez-vous à venir"><div class="bignum" style="color:#C9B8FF">${rdv}</div><div><h3>RDV à venir</h3><p>Médecine du travail et entretiens déjà planifiés · <u>voir la liste</u></p></div></button>
+    <button class="gauge gauge-btn" id="dispoCard" aria-label="Mise à jour des disponibilités intervenants"><div class="bignum" style="color:#7FE3C4;font-size:30px">${DISPOS_STAT?DISPOS_STAT.rep+"/"+DISPOS_STAT.env:"…"}</div><div><h3>Disponibilités</h3><p>Mise à jour des disponibilités intervenants · réponses reçues / liens envoyés · <u>ouvrir</u></p></div></button>`;
 }
 function renderFeed(){
   const el=document.getElementById("feed");
@@ -2095,6 +2106,75 @@ document.addEventListener("change",ev=>{const c=ev.target;if(!c.dataset||!c.data
   document.getElementById("mlN").textContent=l.length;c.closest(".mail-doc").classList.toggle("recu",!c.checked)});
 document.addEventListener("click",ev=>{const t=ev.target.closest&&ev.target.closest("[data-mailrel],#mlGo");if(!t)return;ev.stopPropagation();
   if(t.id==="mlGo")envoyerMail(t);else ouvrirMail(t.dataset.mailrel)},true);
+
+// ======== Mise à jour des disponibilités intervenants (formulaire par lien personnel) ========
+let DISPOS=null,DISPOS_STAT=null,DSP_F="tous",DSP_Q="",DSP_SEL=new Set(),DSP_OPEN=null;
+async function chargerDispos(){try{const j=await api("/api/dispos");DISPOS=j;
+  DISPOS_STAT={env:j.lignes.filter(l=>l.envoye_le).length,rep:j.lignes.filter(l=>l.repondu_le).length};
+  renderHero()}catch(e){}}
+function dspEtat(l){return l.repondu_le?"ok":l.envoye_le?"wait":"no"}
+function dspCible(l){return l.categorie!=="administratif"}
+async function ouvrirDispos(){
+  let el=document.getElementById("rdvPanel");
+  if(!el){el=document.createElement("div");el.id="rdvPanel";el.className="rdv-ov";document.body.appendChild(el)}
+  el.hidden=false;document.body.classList.add("fm-open");
+  el.innerHTML=`<div class="rdv-box"><div class="rdv-h"><h3>🗓️ Disponibilités</h3><button class="btn light" data-rdvclose>Fermer</button></div><div class="empty small">Chargement…</div></div>`;
+  await chargerDispos();if(!DISPOS){toast("Disponibilités indisponibles");fermerRdv();return}
+  if(!DSP_SEL.size)DISPOS.lignes.filter(l=>dspCible(l)&&dspEtat(l)==="no"&&l.email).forEach(l=>DSP_SEL.add(l.id));
+  dessinerDispos()}
+function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||el.hidden||!DISPOS)return;
+  const all=DISPOS.lignes,J=DISPOS.jours;
+  const cnt=e=>all.filter(l=>e==="tous"?true:e==="admin"?!dspCible(l):dspCible(l)&&dspEtat(l)===e).length;
+  const l=all.filter(x=>(DSP_F==="tous"||(DSP_F==="admin"?!dspCible(x):dspCible(x)&&dspEtat(x)===DSP_F))&&(!DSP_Q||sansAcc(x.nom).includes(sansAcc(DSP_Q).trim())));
+  const st={ok:"Répondu",wait:"En attente",no:"Pas envoyé"};
+  const F=[["tous","Tous"],["no","Pas envoyé"],["wait","En attente"],["ok","Répondu"],["admin","Administratif"]];
+  el.innerHTML=`<div class="rdv-box mail-box" role="dialog" aria-modal="true" aria-label="Disponibilités">
+    <div class="rdv-h"><h3>🗓️ Mise à jour des disponibilités intervenants – 2027</h3><button class="btn light" data-rdvclose>Fermer</button></div>
+    <div class="todo-f"><input type="search" id="dspQ" class="mails-q" placeholder="🔍 Rechercher un salarié…" value="${esc(DSP_Q)}">
+      ${F.map(([k,t])=>`<button class="chip" data-dspf="${k}" aria-pressed="${DSP_F===k}">${t} (${cnt(k)})</button>`).join("")}</div>
+    <div class="rdv-list">${l.length?l.map(x=>{const e=dspEtat(x),r=x.reponse;
+      return `<div class="dsp-li"><input type="checkbox" data-dspsel="${x.id}" ${DSP_SEL.has(x.id)?"checked":""} ${x.email?"":"disabled title='Pas d’adresse mail'"}>
+      <div><b>${esc(x.nom)}</b> <span class="dsp-st dsp-${e}">${st[e]}</span>
+        <small>${esc(x.agence)} · ${x.email?"✉️ "+esc(x.email):"⚠️ pas d’adresse mail"}${x.envoye_le?" · envoyé le "+fmt(x.envoye_le.slice(0,10)):""}${x.nb_relances?" · "+x.nb_relances+" relance"+(x.nb_relances>1?"s":""):""}${x.repondu_le?" · répondu le "+fmt(x.repondu_le.slice(0,10)):""}${x.modifie_le&&x.modifie_le!==x.repondu_le?" · modifié le "+fmt(x.modifie_le.slice(0,10)):""}</small></div>
+      <div class="dsp-act">${r?`<button class="chip" data-dspvoir="${x.id}">${DSP_OPEN===x.id?"Masquer":"Voir"} la réponse</button>`:""}
+        <button class="chip" data-dsplien="${x.id}" title="Ouvrir le formulaire du salarié (pour le remplir ou le corriger à sa place)">✏️ ${r?"Modifier":"Remplir"}</button>
+        <button class="chip" data-dspcopie="${x.id}" title="Copier le lien personnel">🔗 Lien</button>
+        ${x.email?`<button class="chip" data-dspenv="${x.id}">${ICO_MAIL} ${x.envoye_le?"Relancer":"Envoyer"}</button>`:""}</div>
+      ${r&&DSP_OPEN===x.id?`<div class="dsp-rep"><table>
+        <tr><td>NOM / PRENOM</td><td>${esc(r.nom)} ${esc(r.prenom)}</td></tr>
+        ${J.map(j=>`<tr><td>${j.charAt(0).toUpperCase()+j.slice(1)}</td><td>${esc(r[j])}</td></tr>`).join("")}
+        <tr><td>Jours fériés</td><td>${esc(r.feries)}</td></tr>
+        <tr><td>Identiques chaque semaine</td><td>${r.identiques==="oui"?"Oui":"Non"}</td></tr>
+        ${r.organisation?`<tr><td>Organisation</td><td>${esc(r.organisation)}</td></tr>`:""}
+        <tr><td>Validation</td><td>${r.certifie?"✅ Certifié par le salarié":""}</td></tr></table></div>`:""}</div>`}).join("")
+      :`<div class="empty small">Aucun salarié ne correspond.</div>`}</div>
+    <div class="dsp-pied"><span class="mail-info">Relances automatiques 3 puis 7 jours après l’envoi si pas de réponse · le salarié peut rouvrir son lien pour corriger</span>
+      <span class="spacer" style="flex:1"></span>
+      <a class="btn light" href="/api/dispos/export.csv">⬇️ Export Excel (CSV)</a>
+      <button class="btn teal" id="dspGo">${ICO_MAIL} Envoyer le lien aux ${DSP_SEL.size} sélectionné${DSP_SEL.size>1?"s":""}</button></div></div>`;
+  const q=document.getElementById("dspQ");if(q&&DSP_Q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
+async function dspEnvoyer(ids){if(!ids.length){toast("Sélectionnez au moins un salarié");return}
+  if(!confirm("Envoyer le lien « Mise à jour des disponibilités » par mail à "+ids.length+" salarié"+(ids.length>1?"s":"")+" ?"))return;
+  const b=document.getElementById("dspGo");if(b){b.disabled=true;b.textContent="⏳ Envoi…"}
+  try{const j=await api("/api/dispos/envoyer",{method:"POST",body:JSON.stringify({ids})});
+    ids.forEach(i=>DSP_SEL.delete(i));
+    toast(j.envoyes.length+" mail"+(j.envoyes.length>1?"s":"")+" envoyé"+(j.envoyes.length>1?"s":"")+(j.erreurs.length?" · "+j.erreurs.length+" erreur(s)":""));
+    if(j.erreurs.length)alert("Non envoyés :\n"+j.erreurs.join("\n"));
+    await chargerDispos();dessinerDispos();load()}
+  catch(e){if(e.message!=="login")toast(e.message);dessinerDispos()}}
+async function dspLien(id){const j=await api("/api/dispos/lien/"+id,{method:"POST"});return j.lien}
+document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.target.closest("#dispoBtn,#dispoCard,[data-dspf],[data-dspvoir],[data-dsplien],[data-dspcopie],[data-dspenv],#dspGo,[data-dspsel]");if(!t)return;
+  if(t.id==="dispoBtn"||t.id==="dispoCard"){DSP_SEL=new Set();DSP_OPEN=null;ouvrirDispos();return}
+  if(t.dataset.dspsel){const i=+t.dataset.dspsel;t.checked?DSP_SEL.add(i):DSP_SEL.delete(i);const b=document.getElementById("dspGo");if(b)b.innerHTML=ICO_MAIL+" Envoyer le lien aux "+DSP_SEL.size+" sélectionné"+(DSP_SEL.size>1?"s":"");return}
+  if(t.dataset.dspf){DSP_F=t.dataset.dspf;dessinerDispos();return}
+  if(t.dataset.dspvoir){const i=+t.dataset.dspvoir;DSP_OPEN=DSP_OPEN===i?null:i;dessinerDispos();return}
+  if(t.id==="dspGo"){dspEnvoyer([...DSP_SEL]);return}
+  if(t.dataset.dspenv){dspEnvoyer([+t.dataset.dspenv]);return}
+  try{if(t.dataset.dsplien){const w=window.open("","_blank");const u=await dspLien(t.dataset.dsplien);if(w)w.location=u;else location.href=u;return}
+    if(t.dataset.dspcopie){const u=await dspLien(t.dataset.dspcopie);await navigator.clipboard.writeText(u).then(()=>toast("Lien copié"),()=>prompt("Lien personnel :",u));chargerDispos().then(dessinerDispos)}}
+  catch(e){if(e.message!=="login")toast(e.message)}});
+document.addEventListener("input",ev=>{if(ev.target.id!=="dspQ")return;DSP_Q=ev.target.value;dessinerDispos()});
+chargerDispos();
 render();load();
 </script>
 {% endraw %}
