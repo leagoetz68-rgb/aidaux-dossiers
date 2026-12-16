@@ -146,13 +146,27 @@ def _envoyer(dest, sujet, texte, html):
                             expediteur=(EXPEDITEUR_NOM, EXPEDITEUR))
 
 
+def week_end_txt(v):
+    """Résumé lisible du choix week-end."""
+    if v.get("we") == "non":
+        return "Ne souhaite pas travailler le week-end"
+    if v.get("we") != "oui":
+        return ""
+    if v.get("we_freq") == "tous":
+        return "Tous les week-ends"
+    if v.get("we_freq") == "un_sur_deux":
+        par = {"paire": "semaines paires", "impaire": "semaines impaires"}.get(v.get("we_parite"), "")
+        return "Un week-end sur deux" + (f" ({par})" if par else "")
+    return "Oui"
+
+
 def _notifier(nom_salarie, v, premiere):
     """Mail à Magalie et Marie avec toutes les réponses du salarié (un mail par personne, sans copie)."""
     qui = f"{v.get('nom', '')} {v.get('prenom', '')}".strip() or nom_salarie
     sujet = f"Disponibilités {'reçues' if premiere else 'modifiées'} – {qui}"
     lignes = [("NOM", v.get("nom", "")), ("PRENOM", v.get("prenom", ""))]
     lignes += [(j.capitalize(), v.get(j, "")) for j in JOURS]
-    lignes += [("Jours fériés", v.get("feries", "")),
+    lignes += [("Week-ends", week_end_txt(v)), ("Jours fériés", v.get("feries", "")),
                ("Identiques chaque semaine", "Oui" if v.get("identiques") == "oui" else "Non")]
     if v.get("organisation"):
         lignes.append(("Organisation si variable", v["organisation"]))
@@ -303,12 +317,12 @@ def api_export():
         conn.close()
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
-    w.writerow(["NOM", "PRENOM", "Agence", *[j.capitalize() for j in JOURS], "Jours fériés",
+    w.writerow(["NOM", "PRENOM", "Agence", *[j.capitalize() for j in JOURS], "Week-ends", "Jours fériés",
                 "Identiques chaque semaine", "Organisation si variable", "Certifié", "Répondu le", "Modifié le"])
     for r in rows:
         p = r["reponse"] or {}
         w.writerow([p.get("nom", ""), p.get("prenom", ""), r["agence"], *[p.get(j, "") for j in JOURS],
-                    p.get("feries", ""), "Oui" if p.get("identiques") == "oui" else "Non",
+                    week_end_txt(p), p.get("feries", ""), "Oui" if p.get("identiques") == "oui" else "Non",
                     p.get("organisation", ""), "Oui" if p.get("certifie") else "",
                     _fmt_dt(r["repondu_le"]), _fmt_dt(r["modifie_le"])])
     return Response("﻿" + out.getvalue(), mimetype="text/csv",
@@ -392,6 +406,12 @@ button:hover{background:#0FA0A0}
 
 
 JS = r"""<script>
+function majWe(){var we=document.querySelector('input[name="we"]:checked'),fr=document.querySelector('input[name="we_freq"]:checked');
+  var a=document.getElementById("b_we_freq"),b=document.getElementById("b_we_parite");if(!a)return;
+  a.style.display=we&&we.value==="oui"?"":"none";
+  b.style.display=we&&we.value==="oui"&&fr&&fr.value==="un_sur_deux"?"":"none"}
+document.addEventListener("change",function(e){if(e.target.name==="we"||e.target.name==="we_freq")majWe()});
+document.addEventListener("DOMContentLoaded",majWe);
 document.addEventListener("click",function(ev){
   var b=ev.target.closest(".cpb");if(!b)return;
   var j=b.dataset.jour,src=document.querySelector('input[name="'+j+'"]'),v=src.value.trim();
@@ -465,6 +485,25 @@ def _formulaire(v, erreurs, deja):
                  f'<div class="cp"><button type="button" class="cpb" data-jour="{j}">Copier ces horaires sur les autres jours</button></div>'
                  f'{MSG if e else ""}</div></div>')
     h.append('</div>')
+    h.append('<div class="sec">Week-ends</div><div class="c">')
+
+    def radios(nom, choix, question):
+        e = nom in erreurs
+        cur = v.get(nom, "")
+        return (f'<div class="f{" err" if e else ""}" id="b_{nom}"><div class="q">{question} <span class=req>*</span></div>'
+                + "".join(f'<label class="r"><input type="radio" name="{nom}" value="{val}"{" checked" if cur == val else ""}>{lib}</label>'
+                          for val, lib in choix)
+                + (MSG if e else "") + '</div>')
+
+    h.append(radios("we", [("oui", "Oui, je souhaite travailler le week-end."),
+                           ("non", "Non, je ne souhaite pas travailler le week-end.")],
+                    "Souhaitez-vous travailler le week-end ?"))
+    h.append(radios("we_freq", [("tous", "Tous les week-ends"), ("un_sur_deux", "Un week-end sur deux")],
+                    "Souhaitez-vous travailler tous les week-ends ou un week-end sur deux ?"))
+    h.append(radios("we_parite", [("paire", "Les week-ends des semaines paires"),
+                                  ("impaire", "Les week-ends des semaines impaires")],
+                    "Si vous travaillez un week-end sur deux, lesquels ?"))
+    h.append('</div>')
     h.append('<div class="sec">Organisation</div><div class="c">')
     h.append(champ("feries", "Acceptez-vous d’effectuer des interventions les jours fériés, qu’ils tombent en "
                              "semaine (du lundi au vendredi) ou durant le week-end ?", multi=True))
@@ -503,8 +542,18 @@ def formulaire(jeton):
             f = request.form
             v = {k: str(f.get(k, "")).strip()[:1000] for k in ["nom", "prenom", *JOURS, "feries", "organisation"]}
             v["identiques"] = f.get("identiques") if f.get("identiques") in ("oui", "non") else ""
+            v["we"] = f.get("we") if f.get("we") in ("oui", "non") else ""
+            v["we_freq"] = f.get("we_freq") if v["we"] == "oui" and f.get("we_freq") in ("tous", "un_sur_deux") else ""
+            v["we_parite"] = (f.get("we_parite") if v["we_freq"] == "un_sur_deux"
+                              and f.get("we_parite") in ("paire", "impaire") else "")
             v["certifie"] = f.get("certifie") == "1"
             erreurs = {k for k in ["nom", "prenom", *JOURS, "feries", "identiques"] if not v[k]}
+            if not v["we"]:
+                erreurs.add("we")
+            elif v["we"] == "oui" and not v["we_freq"]:
+                erreurs.add("we_freq")
+            elif v["we_freq"] == "un_sur_deux" and not v["we_parite"]:
+                erreurs.add("we_parite")
             if not v["certifie"]:
                 erreurs.add("certifie")
             if erreurs:
