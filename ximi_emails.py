@@ -128,6 +128,29 @@ def _correspond(nom_salarie, agents, email=None):
     return _departager(proches, email) if proches else None
 
 
+def emails_ximi(salaries):
+    """Renvoie [{nom, mail, salarie_id}] pour les salariés retrouvés dans Ximi avec un email."""
+    agents = ximi.get_all("api/agents")
+    out = []
+    for s in salaries:
+        a = _correspond(s["nom"], agents)
+        if not a:
+            continue
+        mail = _trouver_email(a)
+        if not mail and a.get("Id") is not None:
+            try:  # l'email n'est parfois que dans la fiche détaillée
+                mail = _trouver_email(ximi.get(f"api/agents/{a['Id']}"))
+            except Exception:
+                mail = None
+        if mail:
+            out.append({"nom": s["nom"], "mail": mail, "salarie_id": s["id"]})
+    return out
+
+
+# ---- Journal Ximi : chaque relance est aussi notée sur la fiche de l'intervenant ----
+_agents_cache = {"liste": None, "t": 0}
+
+
 def _agents():
     import time
     if _agents_cache["liste"] is None or time.time() - _agents_cache["t"] > 600:
