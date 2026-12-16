@@ -48,6 +48,7 @@ button{cursor:pointer}
 .who-me{color:#C9D1F2;font-size:13px}
 .hb-group{display:inline-flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:4px;gap:2px}
 .hb{background:none;border:none;color:#E6EAFB;font:inherit;font-size:14px;font-weight:600;padding:8px 14px;border-radius:9px;cursor:pointer;transition:background .15s,color .15s;white-space:nowrap}
+.hb-solo{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px 16px}
 .hb:hover{background:rgba(255,255,255,.14);color:#fff}
 .hb:focus-visible,.hb-main:focus-visible,.hb-out:focus-visible{outline:2px solid #7FE3E3;outline-offset:2px}
 .hb-main{background:var(--teal);color:#fff;border:none;font:inherit;font-size:14px;font-weight:700;padding:11px 18px;border-radius:12px;cursor:pointer;box-shadow:0 4px 14px rgba(19,179,179,.35);transition:transform .15s,background .15s;white-space:nowrap}
@@ -65,7 +66,7 @@ a.ghost{text-decoration:none}
 .ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:7px 12px;color:var(--ink2);font-size:13px}
 .ghost:hover{border-color:var(--ink2)}
 
-.hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
 .gauge{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;color:#fff}
 .gauge svg{flex:none}
 .gauge h3{font-size:18px}
@@ -541,8 +542,8 @@ textarea.fm-in{resize:vertical;min-height:48px;overflow:hidden;display:block}
       <button class="hb" id="impBtn" title="Récupérer les emails des salariés depuis Ximi">Emails Ximi</button>
       <button class="hb" id="mailsBtn" title="Historique de tous les mails de rappel envoyés">Mails envoyés</button>
       <button class="hb" id="xjBtn" title="Noter maintenant dans le Journal Ximi ce qui manque (sinon c’est fait automatiquement chaque matin)">Journal Ximi</button>
-      <button class="hb" id="dispoBtn" title="Mise à jour des disponibilités des intervenants">Disponibilités</button>
     </nav><input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
+    {% if acces_dispos %}<button class="hb hb-solo" id="dispoBtn" title="Section réservée à Magalie, Marie et Léa">Disponibilités</button>{% endif %}
     <button class="hb-main" id="addBtn">+ Ajouter un salarié</button>
     <a class="hb-out" href="/logout">Se déconnecter</a>
   </div>
@@ -788,8 +789,7 @@ function renderHero(){
   document.getElementById("hero").innerHTML=
    `<div class="gauge total">${ring(pct,"var(--teal)",true)}<div><h3>Toute l’équipe</h3><p>${ok} dossier${ok>1?"s":""} sur ${tot} à jour${pct===100?", bravo":""}</p></div></div>
     <button class="gauge gauge-btn" id="todoBtn" aria-label="Voir la liste des choses à traiter"><div class="bignum" style="color:#FF8A6B">${aT}</div><div><h3>À traiter</h3><p>Échéances proches, expirées ou à renseigner, et dossiers incomplets · <u>voir la liste</u></p></div></button>
-    <button class="gauge gauge-btn" id="rdvBtn" aria-label="Voir les ${rdv} rendez-vous à venir"><div class="bignum" style="color:#C9B8FF">${rdv}</div><div><h3>RDV à venir</h3><p>Médecine du travail et entretiens déjà planifiés · <u>voir la liste</u></p></div></button>
-    <button class="gauge gauge-btn" id="dispoCard" aria-label="Mise à jour des disponibilités intervenants"><div class="bignum" style="color:#7FE3C4;font-size:30px">${DISPOS_STAT?DISPOS_STAT.rep+"/"+DISPOS_STAT.env:"…"}</div><div><h3>Disponibilités</h3><p>Mise à jour des disponibilités intervenants · réponses reçues / liens envoyés · <u>ouvrir</u></p></div></button>`;
+    <button class="gauge gauge-btn" id="rdvBtn" aria-label="Voir les ${rdv} rendez-vous à venir"><div class="bignum" style="color:#C9B8FF">${rdv}</div><div><h3>RDV à venir</h3><p>Médecine du travail et entretiens déjà planifiés · <u>voir la liste</u></p></div></button>`;
 }
 function renderFeed(){
   const el=document.getElementById("feed");
@@ -2131,7 +2131,7 @@ async function ouvrirDispos(){
   if(!el){el=document.createElement("div");el.id="rdvPanel";el.className="rdv-ov";document.body.appendChild(el)}
   el.hidden=false;document.body.classList.add("fm-open");
   el.innerHTML=`<div class="rdv-box"><div class="rdv-h"><h3>🗓️ Disponibilités</h3><button class="btn light" data-rdvclose>Fermer</button></div><div class="empty small">Chargement…</div></div>`;
-  await chargerDispos();if(!DISPOS){toast("Disponibilités indisponibles");fermerRdv();return}
+  await chargerDispos();if(!DISPOS){toast("Section réservée à Magalie, Marie et Léa");fermerRdv();return}
   if(!DSP_SEL.size)DISPOS.lignes.filter(l=>dspCible(l)&&dspEtat(l)==="no"&&l.email).forEach(l=>DSP_SEL.add(l.id));
   dessinerDispos()}
 function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||el.hidden||!DISPOS)return;
@@ -2161,7 +2161,7 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
         ${r.organisation?`<tr><td>Organisation</td><td>${esc(r.organisation)}</td></tr>`:""}
         <tr><td>Validation</td><td>${r.certifie?"✅ Certifié par le salarié":""}</td></tr></table></div>`:""}</div>`}).join("")
       :`<div class="empty small">Aucun salarié ne correspond.</div>`}</div>
-    <div class="dsp-pied"><span class="mail-info">Relances automatiques 3 puis 7 jours après l’envoi si pas de réponse · le salarié peut rouvrir son lien pour corriger</span>
+    <div class="dsp-pied"><span class="mail-info">Mails envoyés depuis la boîte de Magalie Fux · pas de relance automatique : utilisez « Relancer » · le salarié peut rouvrir son lien pour corriger</span>
       <span class="spacer" style="flex:1"></span>
       <a class="btn light" href="/api/dispos/export.csv">⬇️ Export Excel (CSV)</a>
       <button class="btn teal" id="dspGo">${ICO_MAIL} Envoyer le lien aux ${DSP_SEL.size} sélectionné${DSP_SEL.size>1?"s":""}</button></div></div>`;
@@ -2188,7 +2188,6 @@ document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.targe
     if(t.dataset.dspcopie){const u=await dspLien(t.dataset.dspcopie);await navigator.clipboard.writeText(u).then(()=>toast("Lien copié"),()=>prompt("Lien personnel :",u));chargerDispos().then(dessinerDispos)}}
   catch(e){if(e.message!=="login")toast(e.message)}});
 document.addEventListener("input",ev=>{if(ev.target.id!=="dspQ")return;DSP_Q=ev.target.value;dessinerDispos()});
-chargerDispos();
 render();load();
 </script>
 {% endraw %}
