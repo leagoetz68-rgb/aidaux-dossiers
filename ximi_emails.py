@@ -185,7 +185,19 @@ def noter_dans_ximi(nom_salarie, texte, email=None):
         if not a or a.get("Id") is None:
             homonymes = [x for x in _agents() if _cle(_nom_agent(x)) == _cle(nom_salarie)]
             if len(homonymes) > 1:
-                return False, f"{len(homonymes)} fiches Ximi portent ce nom, impossible de savoir laquelle"
+                # Même personne avec plusieurs fiches (ex. ancien contrat de stage) : on note sur chacune
+                ok = 0
+                for h in homonymes:
+                    if h.get("Id") is None:
+                        continue
+                    try:
+                        _envoyer_note(h["Id"], texte[:2000])
+                        ok += 1
+                    except Exception:
+                        pass
+                if ok:
+                    return True, f"noté dans Ximi ({ok} fiches)"
+                return False, "plusieurs fiches Ximi, note refusée"
             return False, "salarié introuvable dans Ximi (nom différent ?)"
         _envoyer_note(a["Id"], texte[:2000])
         return True, "noté dans Ximi"
