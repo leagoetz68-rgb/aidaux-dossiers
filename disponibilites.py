@@ -31,6 +31,9 @@ JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"
 # Expéditeur unique des mails de la campagne
 EXPEDITEUR = os.environ.get("DISPOS_EXPEDITEUR", "magalie.fux@aidaux.fr").strip().lower()
 EXPEDITEUR_NOM = os.environ.get("DISPOS_EXPEDITEUR_NOM", "Magalie Fux")
+# Reçoivent un mail avec les réponses dès qu'un salarié envoie (ou modifie) son formulaire
+NOTIF = [e.strip().lower() for e in os.environ.get(
+    "DISPOS_NOTIF", "magalie.fux@aidaux.fr,marie.mischel@aidaux.fr").split(",") if e.strip()]
 # Seules ces personnes voient la section et les réponses des salariés
 ACCES = {e.strip().lower() for e in os.environ.get(
     "DISPOS_ACCES", "magalie.fux@aidaux.fr,marie.mischel@aidaux.fr,lea.goetz@aidaux.fr").split(",") if e.strip()}
@@ -130,7 +133,7 @@ def _mail(s, lien, relance=0, base=""):
 def _envoyer(dest, sujet, texte, html):
     """Envoi depuis la boîte de Magalie Fux uniquement (réponses chez elle).
     Outlook (Microsoft Graph) si configuré : le mail est rangé dans ses « Éléments envoyés ».
-    Sinon Brevo, au nom de Magalie, réponses vers elle et copie cachée à elle."""
+    Sinon Brevo, au nom de Magalie, réponses vers elle. Aucune copie à personne."""
     if relances._outlook_actif():
         try:
             relances._envoyer_outlook(dest, sujet, texte, html=html, expediteur=EXPEDITEUR)
@@ -139,8 +142,43 @@ def _envoyer(dest, sujet, texte, html):
             print(f"Outlook en échec ({e}), repli sur Brevo")
     if relances._expediteur_valide_brevo(EXPEDITEUR) is False:
         raise RuntimeError(f"l'adresse {EXPEDITEUR} n'est pas validée comme expéditeur dans Brevo")
-    relances._envoyer_brevo(dest, sujet, texte, bcc=EXPEDITEUR, html=html, reply_to=EXPEDITEUR,
+    relances._envoyer_brevo(dest, sujet, texte, html=html, reply_to=EXPEDITEUR,
                             expediteur=(EXPEDITEUR_NOM, EXPEDITEUR))
+
+
+def _notifier(nom_salarie, v, premiere):
+    """Mail à Magalie et Marie avec toutes les réponses du salarié (un mail par personne, sans copie)."""
+    qui = f"{v.get('nom', '')} {v.get('prenom', '')}".strip() or nom_salarie
+    sujet = f"Disponibilités {'reçues' if premiere else 'modifiées'} – {qui}"
+    lignes = [("NOM", v.get("nom", "")), ("PRENOM", v.get("prenom", ""))]
+    lignes += [(j.capitalize(), v.get(j, "")) for j in JOURS]
+    lignes += [("Jours fériés", v.get("feries", "")),
+               ("Identiques chaque semaine", "Oui" if v.get("identiques") == "oui" else "Non")]
+    if v.get("organisation"):
+        lignes.append(("Organisation si variable", v["organisation"]))
+    lignes.append(("Validation", "Certifié par le salarié" if v.get("certifie") else ""))
+    tr = "".join(
+        f'<tr><td style="padding:7px 12px;border-bottom:1px solid #E5E7EB;font-weight:bold;width:40%;vertical-align:top">{escape(k)}</td>'
+        f'<td style="padding:7px 12px;border-bottom:1px solid #E5E7EB">{escape(str(x))}</td></tr>' for k, x in lignes)
+    html = (f"""<div style="font-family:'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.45;color:#000">
+<p style="margin:0 0 12px">Bonjour,</p>
+<p style="margin:0 0 14px"><b>{escape(qui)}</b> vient {'de compléter' if premiere else 'de modifier'} son formulaire
+« Mise à jour des disponibilités des salariés – 2027 ». Voici ses réponses :</p>
+<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #E5E7EB;min-width:420px">{tr}</table>
+<p style="margin:16px 0 0;color:#555;font-size:12.5px">Toutes les réponses sont aussi dans Aid'Aux Dossiers, bouton « Disponibilités ».</p></div>""")
+    texte = f"{qui} a {'complété' if premiere else 'modifié'} son formulaire de disponibilités :\n\n" + \
+        "\n".join(f"{k} : {x}" for k, x in lignes)
+    for dest in NOTIF:
+        try:
+            if relances._outlook_actif():
+                try:
+                    relances._envoyer_outlook(dest, sujet, texte, html=html, expediteur=EXPEDITEUR)
+                    continue
+                except Exception as e:
+                    print(f"Outlook en échec ({e}), repli sur Brevo")
+            relances._envoyer_brevo(dest, sujet, texte, html=html)
+        except Exception as e:
+            print(f"Notification disponibilités non envoyée à {dest} : {e}")
 
 
 def _acces_ok():
@@ -479,6 +517,7 @@ def formulaire(jeton):
         conn.commit()
     finally:
         conn.close()
+    _notifier(d["s_nom"], v, premiere)  # n'empêche jamais l'enregistrement si le mail échoue
     return _page('<div class="c done"><div class="big">✅</div><h2>Merci, votre réponse a bien été enregistrée !</h2>'
                  '<p>Vos disponibilités ont été transmises au service administratif AID\'AUX.</p>'
                  f'<p style="margin-top:18px">Besoin de corriger ? <a href="/disponibilites/{escape(jeton)}">Modifier ma réponse</a><br>'
