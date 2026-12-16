@@ -133,7 +133,7 @@ def _mail(s, lien, relance=0, base=""):
 def _envoyer(dest, sujet, texte, html):
     """Envoi depuis la boîte de Magalie Fux uniquement (réponses chez elle).
     Outlook (Microsoft Graph) si configuré : le mail est rangé dans ses « Éléments envoyés ».
-    Sinon Brevo, au nom de Magalie, réponses vers elle (copie cachée à elle seule, pour Ximi)."""
+    Sinon Brevo, au nom de Magalie, réponses vers elle (AUCUNE copie à personne)."""
     if relances._outlook_actif():
         try:
             relances._envoyer_outlook(dest, sujet, texte, html=html, expediteur=EXPEDITEUR)
@@ -142,10 +142,7 @@ def _envoyer(dest, sujet, texte, html):
             print(f"Outlook en échec ({e}), repli sur Brevo")
     if relances._expediteur_valide_brevo(EXPEDITEUR) is False:
         raise RuntimeError(f"l'adresse {EXPEDITEUR} n'est pas validée comme expéditeur dans Brevo")
-    # Copie cachée dans la boîte de Magalie UNIQUEMENT dans ce cas : sans elle, le mail ne serait pas
-    # dans sa boîte Outlook et Ximi (synchronisé avec les boîtes @aidaux.fr) ne l'afficherait pas
-    # dans le bloc « Emails » de la fiche du salarié.
-    relances._envoyer_brevo(dest, sujet, texte, bcc=EXPEDITEUR, html=html, reply_to=EXPEDITEUR,
+    relances._envoyer_brevo(dest, sujet, texte, html=html, reply_to=EXPEDITEUR,
                             expediteur=(EXPEDITEUR_NOM, EXPEDITEUR))
 
 
