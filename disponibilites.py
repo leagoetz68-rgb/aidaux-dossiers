@@ -204,11 +204,11 @@ def _notifier(nom_salarie, v, premiere, sig_url=""):
             print(f"Notification disponibilités non envoyée à {dest} : {e}")
 
 
-def _noter_ximi(nom, texte):
+def _noter_ximi(nom, texte, email=None):
     """Note dans le Journal Ximi du salarié ; ne bloque jamais (renvoie (ok, message))."""
     try:
         import ximi_emails
-        return ximi_emails.noter_dans_ximi(nom, texte)
+        return ximi_emails.noter_dans_ximi(nom, texte, email)
     except Exception as e:
         return False, str(e)[:300]
 
@@ -308,7 +308,7 @@ def api_envoyer():
     ximi_ok, ximi_ko = 0, []
     for nom, email, sujet in traces:
         ok, msg = _noter_ximi(nom, f"Mail envoyé le {jour} de la part de {EXPEDITEUR_NOM} à {email} – « {sujet} » "
-                                   "avec le lien du formulaire de mise à jour des disponibilités (Aid'Aux Dossiers).")
+                                   "avec le lien du formulaire de mise à jour des disponibilités (Aid'Aux Dossiers).", email)
         if ok:
             ximi_ok += 1
         else:
@@ -665,7 +665,7 @@ def formulaire(jeton):
                 f"et signé électroniquement le {v.get('signe_le', '')} (Aid'Aux Dossiers). {resume}. "
                 f"Week-ends : {week_end_txt(v)}. Jours fériés : {v.get('feries', '')}. "
                 f"Identiques chaque semaine : {'Oui' if v.get('identiques') == 'oui' else 'Non'}."
-                + (f" Organisation : {v['organisation']}." if v.get("organisation") else ""))
+                + (f" Organisation : {v['organisation']}." if v.get("organisation") else ""), d.get("envoye_a"))
     return _page('<div class="c done"><div class="big">✅</div><h2>Merci, votre réponse a bien été enregistrée !</h2>'
                  '<p>Vos disponibilités ont été transmises au service administratif AID\'AUX.</p>'
                  f'<p style="margin-top:18px">Besoin de corriger ? <a href="/disponibilites/{escape(jeton)}">Modifier ma réponse</a><br>'
