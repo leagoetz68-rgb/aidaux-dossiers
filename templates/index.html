@@ -407,7 +407,7 @@ a.btn{text-decoration:none;display:inline-block}
 .dsp-rep{grid-column:2/4;background:var(--bg);border-radius:10px;padding:10px 12px;font-size:13px}
 .dsp-rep table{border-collapse:collapse;width:100%}.dsp-rep td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .dsp-rep td:first-child{font-weight:600;width:38%}
-.dsp-pied{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)}
+.dsp-pied{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;padding:12px 16px;border-top:1px solid var(--line)}
 .rdv-li .dot{flex:none}
 .rdv-li{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:none;border:none;border-radius:10px;padding:10px;font:inherit;color:inherit;cursor:pointer}
 .rdv-li:hover{background:var(--bg)}
@@ -2161,8 +2161,7 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
         ${r.organisation?`<tr><td>Organisation</td><td>${esc(r.organisation)}</td></tr>`:""}
         <tr><td>Validation</td><td>${r.certifie?"✅ Certifié par le salarié":""}</td></tr></table></div>`:""}</div>`}).join("")
       :`<div class="empty small">Aucun salarié ne correspond.</div>`}</div>
-    <div class="dsp-pied"><span class="mail-info">Mails envoyés depuis la boîte de Magalie Fux · pas de relance automatique : utilisez « Relancer » · le salarié peut rouvrir son lien pour corriger</span>
-      <span class="spacer" style="flex:1"></span>
+    <div class="dsp-pied"><span class="mail-info" style="flex:1;min-width:220px">Mails envoyés depuis la boîte de Magalie Fux, sans copie · Magalie et Marie reçoivent un mail à chaque réponse · pas de relance automatique</span>
       <a class="btn light" href="/api/dispos/export.csv">⬇️ Export Excel (CSV)</a>
       <button class="btn teal" id="dspGo">${ICO_MAIL} Envoyer le lien aux ${DSP_SEL.size} sélectionné${DSP_SEL.size>1?"s":""}</button></div></div>`;
   const q=document.getElementById("dspQ");if(q&&DSP_Q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
