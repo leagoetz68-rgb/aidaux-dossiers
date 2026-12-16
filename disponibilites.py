@@ -133,19 +133,18 @@ def _mail(s, lien, relance=0, base=""):
 
 
 def _envoyer(dest, sujet, texte, html):
-    """Envoi depuis la boîte de Magalie Fux uniquement (réponses chez elle).
-    Outlook (Microsoft Graph) si configuré : le mail est rangé dans ses « Éléments envoyés ».
-    Sinon Brevo, au nom de Magalie, réponses vers elle (copie cachée uniquement à Léa Goetz, pour Ximi)."""
+    """Envoi au nom de Magalie Fux, copie cachée à COPIE (Léa). Renvoie le chemin utilisé (pour le diagnostic)."""
     if relances._outlook_actif():
         try:
             relances._envoyer_outlook(dest, sujet, texte, bcc=COPIE or None, html=html, expediteur=EXPEDITEUR)
-            return
+            return "Outlook (boîte de Magalie)"
         except Exception as e:
             print(f"Outlook en échec ({e}), repli sur Brevo")
     if relances._expediteur_valide_brevo(EXPEDITEUR) is False:
         raise RuntimeError(f"l'adresse {EXPEDITEUR} n'est pas validée comme expéditeur dans Brevo")
     relances._envoyer_brevo(dest, sujet, texte, bcc=COPIE or None, html=html, reply_to=EXPEDITEUR,
                             expediteur=(EXPEDITEUR_NOM, EXPEDITEUR))
+    return "Brevo"
 
 
 def week_end_txt(v):
@@ -264,6 +263,7 @@ def api_envoyer():
         return jsonify({"ok": False, "erreur": "Aucun salarié sélectionné"}), 400
     base = request.url_root
     envoyes, erreurs, traces = [], [], []
+    canal = ""
     conn = auth._conn()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -278,7 +278,7 @@ def api_envoyer():
                 relance = 1 if d and d["envoye_le"] and not d["repondu_le"] else 0
                 sujet, texte, html = _mail(s, _lien(base, jeton), relance, base)
                 try:
-                    _envoyer(s["email"], sujet, texte, html)
+                    canal = _envoyer(s["email"], sujet, texte, html)
                 except Exception as e:
                     erreurs.append(f"{s['nom']} : {e}")
                     continue
@@ -310,7 +310,8 @@ def api_envoyer():
             ximi_ok += 1
         else:
             ximi_ko.append(f"{nom} : {msg}")
-    return jsonify({"ok": True, "envoyes": envoyes, "erreurs": erreurs, "ximi": ximi_ok, "ximi_ko": ximi_ko})
+    return jsonify({"ok": True, "envoyes": envoyes, "erreurs": erreurs, "ximi": ximi_ok, "ximi_ko": ximi_ko,
+                    "canal": canal, "copie": COPIE})
 
 
 @bp.route("/api/dispos/lien/<int:sid>", methods=["POST"])
