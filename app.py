@@ -31,7 +31,7 @@ app.register_blueprint(ximi_emails.bp)
 import disponibilites  # noqa: E402
 
 app.register_blueprint(disponibilites.bp)
-auth.proteger(app, endpoints_publics={"relances.cron_relances", "dispos.formulaire"})
+auth.proteger(app, endpoints_publics={"relances.cron_relances", "dispos.formulaire", "dispos.signature"})
 
 AGENCES = ["Cronenbourg", "Vendenheim", "Personnel administratif"]
 PHASES = {"arrivee", "poste"}
