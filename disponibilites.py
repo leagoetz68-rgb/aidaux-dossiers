@@ -325,7 +325,17 @@ textarea{resize:vertical;min-height:70px}
 .day:first-of-type{border-top:none}
 .day .q{margin:0;font-size:14px;font-weight:500;color:#4B5563}
 .pill{display:inline-block;background:#1B2A6B;color:#fff;border-radius:999px;padding:7px 0;width:110px;text-align:center;font-weight:700;font-size:14px;text-transform:capitalize}
-.dayq{grid-column:1/3;margin:-4px 0 0}
+.cp{margin-top:6px;min-height:18px}
+.cpb{background:none;border:none;box-shadow:none;padding:0;color:#0B7A7A;font-size:13px;font-weight:600;cursor:pointer;border-radius:0;text-decoration:underline}
+.cpb:hover{background:none;color:#1B2A6B}
+.cpbox{position:fixed;inset:0;background:rgba(17,24,39,.45);display:grid;place-items:center;z-index:9;padding:16px}
+.cpbox>div{background:#fff;border-radius:16px;padding:22px 24px;max-width:380px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.cpbox h3{margin:0 0 4px;color:#1B2A6B;font-size:17px}.cpbox .src{color:#4B5563;font-size:14px;margin:0 0 14px}
+.cpbox label{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:15px;text-transform:capitalize;cursor:pointer}
+.cpbox label input{width:18px;height:18px;accent-color:#13B3B3}
+.cpbox .tous{font-size:13px;color:#0B7A7A;font-weight:600;background:none;border:none;box-shadow:none;padding:0;text-decoration:underline;cursor:pointer;margin-bottom:6px}
+.cpbox .act{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.cpbox .act button{padding:10px 18px;font-size:14px;box-shadow:none}.cpbox .act .ann{background:#EEF1F6;color:#374151}
 .ex{background:#F5F7FC;border-radius:10px;padding:10px 14px;font-size:14px;color:#374151}
 label.r{display:flex;gap:12px;align-items:flex-start;margin:10px 0 0;padding:13px 16px;border:1.5px solid #D7DBE8;border-radius:12px;font-size:15px;line-height:1.5;cursor:pointer;transition:.15s}
 label.r:hover{border-color:#13B3B3}label.r:has(input:checked){border-color:#13B3B3;background:#ECFBFB}
@@ -343,13 +353,35 @@ button:hover{background:#0FA0A0}
 @media(max-width:600px){.hd h1{font-size:23px}.c{padding:20px 18px}.grid2{grid-template-columns:1fr}.day{grid-template-columns:1fr;gap:8px}.dayq{grid-column:1}}"""
 
 
+JS = r"""<script>
+document.addEventListener("click",function(ev){
+  var b=ev.target.closest(".cpb");if(!b)return;
+  var j=b.dataset.jour,src=document.querySelector('input[name="'+j+'"]'),v=src.value.trim();
+  if(!v){src.focus();alert("Indiquez d'abord vos horaires du "+j+".");return}
+  var jours=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"].filter(function(x){return x!==j});
+  var box=document.createElement("div");box.className="cpbox";
+  box.innerHTML='<div role="dialog" aria-modal="true"><h3>Copier ces horaires</h3><p class="src"></p>'
+    +'<button type="button" class="tous">Tout cocher / décocher</button>'
+    +jours.map(function(x){return '<label><input type="checkbox" value="'+x+'">'+x+'</label>'}).join("")
+    +'<div class="act"><button type="button" class="ann">Annuler</button><button type="button" class="ok2">Copier</button></div></div>';
+  box.querySelector(".src").textContent="« "+v+" » du "+j+" vers :";
+  document.body.appendChild(box);
+  box.addEventListener("click",function(e){
+    if(e.target===box||e.target.classList.contains("ann")){box.remove();return}
+    if(e.target.classList.contains("tous")){var c=box.querySelectorAll("input"),all=[].every.call(c,function(i){return i.checked});[].forEach.call(c,function(i){i.checked=!all});return}
+    if(e.target.classList.contains("ok2")){[].forEach.call(box.querySelectorAll("input:checked"),function(i){document.querySelector('input[name="'+i.value+'"]').value=v});box.remove()}
+  });
+});
+</script>"""
+
+
 def _page(corps):
     return f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>AID'AUX - Mise à jour des disponibilités – 2027</title>
 <style>{CSS}</style></head><body>
 <div class="hd"><div class="logo"><i>A</i>AID'AUX</div>
 <h1>Mise à jour des disponibilités des salariés – 2027</h1></div>
-<div class="w">{corps}<p class="small">AID'AUX · formulaire sécurisé et personnel</p></div></body></html>"""
+<div class="w">{corps}<p class="small">AID'AUX · formulaire sécurisé et personnel</p></div>{JS}</body></html>"""
 
 
 def _salarie_du_jeton(cur, jeton):
@@ -391,7 +423,9 @@ def _formulaire(v, erreurs, deja):
         val = escape(str(v.get(j, "")))
         h.append(f'<div class="day{" err" if e else ""}"><span class="pill">{j}</span>'
                  f'<div><div class="q" style="margin-bottom:6px">Quelles sont vos disponibilités habituelles le {j} ? <span class=req>*</span></div>'
-                 f'<input type="text" name="{j}" value="{val}" placeholder="Votre réponse">{MSG if e else ""}</div></div>')
+                 f'<input type="text" name="{j}" value="{val}" placeholder="Votre réponse">'
+                 f'<div class="cp"><button type="button" class="cpb" data-jour="{j}">Copier ces horaires sur les autres jours</button></div>'
+                 f'{MSG if e else ""}</div></div>')
     h.append('</div>')
     h.append('<div class="sec">Organisation</div><div class="c">')
     h.append(champ("feries", "Acceptez-vous d’effectuer des interventions les jours fériés, qu’ils tombent en "
