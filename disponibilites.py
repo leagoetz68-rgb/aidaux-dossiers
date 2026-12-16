@@ -409,14 +409,15 @@ JS = r"""<script>
 function majWe(){var we=document.querySelector('input[name="we"]:checked'),fr=document.querySelector('input[name="we_freq"]:checked');
   var a=document.getElementById("b_we_freq"),b=document.getElementById("b_we_parite");if(!a)return;
   a.style.display=we&&we.value==="oui"?"":"none";
-  b.style.display=we&&we.value==="oui"&&fr&&fr.value==="un_sur_deux"?"":"none"}
+  b.style.display=we&&we.value==="oui"&&fr&&fr.value==="un_sur_deux"?"":"none";
+  document.getElementById("b_wedays").style.display=we&&we.value==="oui"?"":"none"}
 document.addEventListener("change",function(e){if(e.target.name==="we"||e.target.name==="we_freq")majWe()});
 document.addEventListener("DOMContentLoaded",majWe);
 document.addEventListener("click",function(ev){
   var b=ev.target.closest(".cpb");if(!b)return;
   var j=b.dataset.jour,src=document.querySelector('input[name="'+j+'"]'),v=src.value.trim();
   if(!v){src.focus();alert("Indiquez d'abord vos horaires du "+j+".");return}
-  var jours=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"].filter(function(x){return x!==j});
+  var jours=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"].filter(function(x){return x!==j&&document.querySelector('input[name="'+x+'"]').offsetParent!==null});
   var box=document.createElement("div");box.className="cpbox";
   box.innerHTML='<div role="dialog" aria-modal="true"><h3>Copier ces horaires</h3><p class="src"></p>'
     +'<button type="button" class="tous">Tout cocher / décocher</button>'
@@ -476,14 +477,16 @@ def _formulaire(v, erreurs, deja):
     sec = SECTION.replace("<p>Exemple : lundi 8h - 12h et 14h - 16h ou 8h - 20h</p>",
                           '<div class="ex">Exemple : lundi 8h - 12h et 14h - 16h ou 8h - 20h</div>')
     h.append(f'<div class="sec">Vos disponibilites</div><div class="c">{sec}</div><div class="c">')
-    for j in JOURS:
+    def jour(j):
         e = j in erreurs
         val = escape(str(v.get(j, "")))
-        h.append(f'<div class="day{" err" if e else ""}"><span class="pill">{j}</span>'
-                 f'<div><div class="q" style="margin-bottom:6px">Quelles sont vos disponibilités habituelles le {j} ? <span class=req>*</span></div>'
-                 f'<input type="text" name="{j}" value="{val}" placeholder="Votre réponse">'
-                 f'<div class="cp"><button type="button" class="cpb" data-jour="{j}">Copier ces horaires sur les autres jours</button></div>'
-                 f'{MSG if e else ""}</div></div>')
+        return (f'<div class="day{" err" if e else ""}"><span class="pill">{j}</span>'
+                f'<div><div class="q" style="margin-bottom:6px">Quelles sont vos disponibilités habituelles le {j} ? <span class=req>*</span></div>'
+                f'<input type="text" name="{j}" value="{val}" placeholder="Votre réponse">'
+                f'<div class="cp"><button type="button" class="cpb" data-jour="{j}">Copier ces horaires sur les autres jours</button></div>'
+                f'{MSG if e else ""}</div></div>')
+
+    h.extend(jour(j) for j in JOURS[:5])
     h.append('</div>')
     h.append('<div class="sec">Week-ends</div><div class="c">')
 
@@ -504,6 +507,7 @@ def _formulaire(v, erreurs, deja):
                                   ("impaire", "Les week-ends des semaines impaires")],
                     "Si vous travaillez un week-end sur deux, lesquels ?"))
     h.append('</div>')
+    h.append('<div class="c" id="b_wedays">' + "".join(jour(j) for j in JOURS[5:]) + '</div>')
     h.append('<div class="sec">Organisation</div><div class="c">')
     h.append(champ("feries", "Acceptez-vous d’effectuer des interventions les jours fériés, qu’ils tombent en "
                              "semaine (du lundi au vendredi) ou durant le week-end ?", multi=True))
@@ -547,7 +551,10 @@ def formulaire(jeton):
             v["we_parite"] = (f.get("we_parite") if v["we_freq"] == "un_sur_deux"
                               and f.get("we_parite") in ("paire", "impaire") else "")
             v["certifie"] = f.get("certifie") == "1"
-            erreurs = {k for k in ["nom", "prenom", *JOURS, "feries", "identiques"] if not v[k]}
+            if v["we"] == "non":  # pas de week-end : samedi et dimanche ne sont pas demandés
+                v["samedi"] = v["dimanche"] = "Indisponible"
+            jours_requis = JOURS if v["we"] == "oui" else JOURS[:5]
+            erreurs = {k for k in ["nom", "prenom", *jours_requis, "feries", "identiques"] if not v[k]}
             if not v["we"]:
                 erreurs.add("we")
             elif v["we"] == "oui" and not v["we_freq"]:
