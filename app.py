@@ -27,7 +27,11 @@ app.register_blueprint(relances.bp)
 import ximi_emails  # noqa: E402
 
 app.register_blueprint(ximi_emails.bp)
-auth.proteger(app, endpoints_publics={"relances.cron_relances"})
+# Mise à jour des disponibilités des intervenants (formulaire public par lien personnel)
+import disponibilites  # noqa: E402
+
+app.register_blueprint(disponibilites.bp)
+auth.proteger(app, endpoints_publics={"relances.cron_relances", "dispos.formulaire"})
 
 AGENCES = ["Cronenbourg", "Vendenheim", "Personnel administratif"]
 PHASES = {"arrivee", "poste"}
@@ -153,6 +157,7 @@ def init_db():
 
 init_db()
 relances.init_db()
+disponibilites.init_db()
 
 
 def _salarie(row):
