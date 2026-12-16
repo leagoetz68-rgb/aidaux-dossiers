@@ -2150,7 +2150,7 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
       ${F.map(([k,t])=>`<button class="chip" data-dspf="${k}" aria-pressed="${DSP_F===k}">${t} (${cnt(k)})</button>`).join("")}
       <span style="flex:1"></span><button class="chip" data-dsptous="1">☑️ Tout sélectionner</button><button class="chip" data-dsptous="0">⬜ Tout désélectionner</button></div>
     <div class="rdv-list">${l.length?l.map(x=>{const e=dspEtat(x),r=x.reponse;
-      return `<div class="dsp-li"><input type="checkbox" data-dspsel="${x.id}" ${DSP_SEL.has(x.id)?"checked":""} ${x.email?"":"disabled title='Pas d’adresse mail'"}>
+      return `<div class="dsp-li" id="dspli-${x.id}"><input type="checkbox" data-dspsel="${x.id}" ${DSP_SEL.has(x.id)?"checked":""} ${x.email?"":"disabled title='Pas d’adresse mail'"}>
       <div><b>${esc(x.nom)}</b> <span class="dsp-st dsp-${e}">${st[e]}</span>
         <small>${esc(x.agence)} · ${x.email?"✉️ "+esc(x.email):"⚠️ pas d’adresse mail"}${x.envoye_le?" · envoyé le "+fmt(x.envoye_le.slice(0,10)):""}${x.nb_relances?" · "+x.nb_relances+" relance"+(x.nb_relances>1?"s":""):""}${x.repondu_le?" · répondu le "+fmt(x.repondu_le.slice(0,10)):""}${x.modifie_le&&x.modifie_le!==x.repondu_le?" · modifié le "+fmt(x.modifie_le.slice(0,10)):""}</small></div>
       <div class="dsp-act">${r?`<a class="chip" style="text-decoration:none" href="/api/dispos/export.pdf?sid=${x.id}">PDF</a><button class="chip" data-dspvoir="${x.id}">${DSP_OPEN===x.id?"Masquer":"Voir"} la réponse</button>`:""}
@@ -2190,7 +2190,7 @@ document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.targe
   if(t.dataset.dspsel){const i=+t.dataset.dspsel;t.checked?DSP_SEL.add(i):DSP_SEL.delete(i);const b=document.getElementById("dspGo");if(b)b.innerHTML=ICO_MAIL+" Envoyer le lien aux "+DSP_SEL.size+" sélectionné"+(DSP_SEL.size>1?"s":"");return}
   if(t.dataset.dsptous){DSP_VIS.filter(x=>x.email).forEach(x=>t.dataset.dsptous==="1"?DSP_SEL.add(x.id):DSP_SEL.delete(x.id));dessinerDispos();return}
   if(t.dataset.dspf){DSP_F=t.dataset.dspf;dessinerDispos();return}
-  if(t.dataset.dspvoir){const i=+t.dataset.dspvoir;DSP_OPEN=DSP_OPEN===i?null:i;dessinerDispos();return}
+  if(t.dataset.dspvoir){const i=+t.dataset.dspvoir;DSP_OPEN=DSP_OPEN===i?null:i;dessinerDispos();if(DSP_OPEN){const el=document.getElementById("dspli-"+i);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})}return}
   if(t.id==="dspGo"){dspEnvoyer([...DSP_SEL]);return}
   if(t.dataset.dspenv){dspEnvoyer([+t.dataset.dspenv]);return}
   try{if(t.dataset.dsplien){const w=window.open("","_blank");const u=await dspLien(t.dataset.dsplien);if(w)w.location=u;else location.href=u;return}
