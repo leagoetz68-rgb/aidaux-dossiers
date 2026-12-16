@@ -2172,7 +2172,8 @@ async function dspEnvoyer(ids){if(!ids.length){toast("Sélectionnez au moins un 
   const b=document.getElementById("dspGo");if(b){b.disabled=true;b.textContent="⏳ Envoi…"}
   try{const j=await api("/api/dispos/envoyer",{method:"POST",body:JSON.stringify({ids})});
     ids.forEach(i=>DSP_SEL.delete(i));
-    toast(j.envoyes.length+" mail"+(j.envoyes.length>1?"s":"")+" envoyé"+(j.envoyes.length>1?"s":"")+(j.erreurs.length?" · "+j.erreurs.length+" erreur(s)":""));
+    toast(j.envoyes.length+" mail"+(j.envoyes.length>1?"s":"")+" envoyé"+(j.envoyes.length>1?"s":"")+" · "+(j.ximi||0)+" noté"+((j.ximi||0)>1?"s":"")+" dans Ximi"+(j.erreurs.length?" · "+j.erreurs.length+" erreur(s)":""));
+    if(j.ximi_ko&&j.ximi_ko.length)console.warn("Non notés dans Ximi :",j.ximi_ko);
     if(j.erreurs.length)alert("Non envoyés :\n"+j.erreurs.join("\n"));
     await chargerDispos();dessinerDispos();load()}
   catch(e){if(e.message!=="login")toast(e.message);dessinerDispos()}}
