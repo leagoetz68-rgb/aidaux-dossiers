@@ -352,7 +352,7 @@ def oubli():
 
 # ── Gestion des accès : un admin génère lui-même le lien « mot de passe »
 # et le transmet (Teams, Outlook…), sans dépendre de l'envoi par Brevo.
-ADMINS = [e.strip().lower() for e in os.environ.get("AUTH_ADMIN_EMAILS", "lea.goetz@aidaux.fr").split(",") if e.strip()]
+ADMINS = [e.strip().lower() for e in os.environ.get("AUTH_ADMIN_EMAILS", "lea.goetz@aidaux.fr,magali.metz@aidaux.fr").split(",") if e.strip()]
 
 
 @bp.route("/acces", methods=["GET", "POST"])
