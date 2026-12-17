@@ -11,7 +11,7 @@ Form). Il peut rouvrir le lien pour modifier / corriger ses réponses.
   alors un message invitant à contacter Magalie. L'équipe connectée peut toujours corriger.
 - Pas de relance automatique : Magalie relance elle-même depuis la section.
 - Mails envoyés uniquement depuis la boîte de Magalie Fux ; section et réponses
-  réservées à Magalie Fux, Marie Mischel et Léa Goetz (variable DISPOS_ACCES).
+  réservées à Magalie Fux, Magali Metz, Marie Mischel et Léa Goetz (variable DISPOS_ACCES).
 """
 import csv
 import datetime
@@ -41,7 +41,8 @@ NOTIF = [e.strip().lower() for e in os.environ.get(
     "DISPOS_NOTIF", "magalie.fux@aidaux.fr,marie.mischel@aidaux.fr").split(",") if e.strip()]
 # Seules ces personnes voient la section et les réponses des salariés
 ACCES = {e.strip().lower() for e in os.environ.get(
-    "DISPOS_ACCES", "magalie.fux@aidaux.fr,marie.mischel@aidaux.fr,lea.goetz@aidaux.fr").split(",") if e.strip()}
+    "DISPOS_ACCES",
+    "magalie.fux@aidaux.fr,magali.metz@aidaux.fr,marie.mischel@aidaux.fr,lea.goetz@aidaux.fr").split(",") if e.strip()}
 SUJET = "AID'AUX - Mise à jour des disponibilités des salariés – 2027"
 
 
@@ -210,11 +211,11 @@ def _acces_ok():
 
 @bp.before_request
 def _reserve():
-    """Section à part : réservée à Magalie et Marie (sauf le formulaire public des salariés)."""
+    """Section à part : réservée aux personnes de ACCES (sauf le formulaire public des salariés)."""
     if request.endpoint in ("dispos.formulaire", "dispos.signature"):
         return None
     if not _acces_ok():
-        return jsonify({"ok": False, "erreur": "Section réservée à Magalie, Marie et Léa"}), 403
+        return jsonify({"ok": False, "erreur": "Section réservée à Magalie Fux, Magali Metz, Marie et Léa"}), 403
     return None
 
 
