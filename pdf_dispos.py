@@ -2,13 +2,14 @@
 import base64
 import datetime
 import io
+import re
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import (Image, KeepTogether, NextPageTemplate, PageBreak, PageTemplate, Paragraph,
+from reportlab.platypus import (Flowable, Image, KeepTogether, NextPageTemplate, PageBreak, PageTemplate, Paragraph,
                                 Spacer, Table, TableStyle, BaseDocTemplate, Frame)
 
 NAVY = colors.HexColor("#1B2A6B")
@@ -69,6 +70,9 @@ def _fiche(r, jours, we_txt):
         data.append([Paragraph("Organisation si variable", S["k"]), Paragraph(_e(p["organisation"]), S["v"])])
     data.append([Paragraph("Validation", S["k"]),
                  Paragraph("Certifié exact par le salarié" if p.get("certifie") else "—", S["v"])])
+    if p.get("papier"):
+        data.append([Paragraph("Signature", S["k"]),
+                     Paragraph(_e(f"Signé sur papier le {p.get('signe_le', '')} (original conservé par AID'AUX)"), S["v"])])
     t = Table(data, colWidths=[55 * mm, 127 * mm], hAlign="LEFT")
     t.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -150,5 +154,110 @@ def generer(rows, jours, we_txt, seul=False):
     for r in rows:
         st.append(PageBreak())
         st += _fiche(r, jours, we_txt)
+    doc.build(st)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- formulaire papier (vierge)
+NOIR = colors.HexColor("#111827")
+TRAIT = colors.HexColor("#6B7280")
+F = {
+    "p": ParagraphStyle("fp", fontName="Helvetica", fontSize=12, textColor=NOIR, leading=14.6, spaceAfter=4),
+    "li": ParagraphStyle("fli", fontName="Helvetica", fontSize=12, textColor=NOIR, leading=14.6, spaceAfter=2,
+                         leftIndent=12, bulletIndent=2),
+    "h": ParagraphStyle("fh", fontName="Helvetica-Bold", fontSize=15, textColor=NAVY, leading=18, spaceBefore=6,
+                        spaceAfter=4),
+    "q": ParagraphStyle("fq", fontName="Helvetica-Bold", fontSize=13.5, textColor=NOIR, leading=17, spaceBefore=11,
+                        spaceAfter=4),
+    "r": ParagraphStyle("fr", fontName="Helvetica", fontSize=13, textColor=NOIR, leading=16.5),
+}
+
+
+def _paragraphes(html):
+    """Textes du formulaire en ligne (<p>, <li>) -> paragraphes PDF : le papier dit la même chose que l'écran."""
+    return [Paragraph(t.replace("« ", "«\u00a0").replace(" »", "\u00a0»").replace("« <b>", "«\u00a0<b>"), F[b], bulletText="•" if b == "li" else None)
+            for b, t in re.findall(r"<(p|li)>(.*?)</\1>", html, re.S)]
+
+
+def _lignes(libelles, largeur, haut=12 * mm):
+    """Libellé à gauche + ligne à compléter à la main."""
+    t = Table([[Paragraph(f"<b>{a}</b>", F["r"]), Paragraph(_e(b), F["r"])] for a, b in libelles],
+              colWidths=[30 * mm, largeur - 30 * mm], rowHeights=haut, hAlign="LEFT")
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "BOTTOM"), ("LINEBELOW", (1, 0), (1, -1), 0.7, TRAIT),
+                           ("LEFTPADDING", (0, 0), (0, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
+    return t
+
+
+class _Case(Flowable):
+    """Case à cocher."""
+    def wrap(self, *_):
+        return 4.5 * mm, 4.5 * mm
+
+    def draw(self):
+        self.canv.setStrokeColor(NOIR)
+        self.canv.setLineWidth(1)
+        self.canv.rect(0, 0, 4.5 * mm, 4.5 * mm)
+
+
+def _choix(textes, largeur):
+    t = Table([[_Case(), Paragraph(x, F["r"])] for x in textes], colWidths=[8 * mm, largeur - 8 * mm], hAlign="LEFT")
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                           ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5)]))
+    return t
+
+
+def generer_vierges(personnes, jours, intro, section, certif):
+    """Formulaire vierge à imprimer : [(nom, prénom)] -> 2 pages (un recto verso) par personne."""
+    def decor(c, doc):
+        w, h = A4
+        c.saveState()
+        c.setFillColor(NAVY)
+        c.setFont("Helvetica-Bold", 14)
+        c.drawString(16 * mm, h - 13 * mm, "AID'AUX")
+        c.setFont("Helvetica-Bold", 12)
+        c.drawRightString(w - 16 * mm, h - 13 * mm, "Mise à jour des disponibilités des salariés – 2027")
+        c.setStrokeColor(TEAL)
+        c.setLineWidth(1.5)
+        c.line(16 * mm, h - 16 * mm, w - 16 * mm, h - 16 * mm)
+        c.setFillColor(NOIR)
+        c.setFont("Helvetica", 9)
+        c.drawString(16 * mm, 8 * mm, " ".join(personnes[(doc.page - 1) // 2]))
+        c.drawRightString(w - 16 * mm, 8 * mm, f"Page {(doc.page - 1) % 2 + 1} / 2"
+                          + (" – suite au verso" if doc.page % 2 else ""))
+        c.restoreState()
+
+    buf = io.BytesIO()
+    doc = BaseDocTemplate(buf, pagesize=A4, title="Formulaire de disponibilités 2027 – AID'AUX", author="AID'AUX")
+    L = A4[0] - 32 * mm
+    doc.addPageTemplates([PageTemplate("v", [Frame(16 * mm, 13 * mm, L, A4[1] - 31 * mm, 0, 0, 0, 0)], onPage=decor)])
+    st = []
+    for i, (nom, prenom) in enumerate(personnes):
+        if i:
+            st.append(PageBreak())
+        st += _paragraphes(intro)
+        st += [_lignes([("NOM", nom), ("PRÉNOM", prenom)], L, 8 * mm), Paragraph("Vos disponibilités", F["h"])]
+        st += _paragraphes(section)
+        st.append(_lignes([(j.capitalize(), "") for j in jours[:5]], L, 10.5 * mm))
+        st.append(PageBreak())
+        st += [Paragraph("Souhaitez-vous travailler le week-end ?", F["q"]),
+               _choix(["Oui, tous les week-ends", "Oui, un week-end sur deux : les semaines <b>paires</b>",
+                       "Oui, un week-end sur deux : les semaines <b>impaires</b>",
+                       "Non, je ne souhaite pas travailler le week-end"], L),
+               Paragraph("Si oui, vos disponibilités le samedi et le dimanche :", F["q"]),
+               _lignes([(j.capitalize(), "") for j in jours[5:]], L),
+               Paragraph("Acceptez-vous d’effectuer des interventions les jours fériés, qu’ils tombent en semaine "
+                         "(du lundi au vendredi) ou durant le week-end ?", F["q"]),
+               _lignes([("Réponse", "")], L, 10.5 * mm),
+               Paragraph("Vos disponibilités sont-elles identiques chaque semaine ?", F["q"]),
+               _choix(["Oui, mes disponibilités sont identiques chaque semaine",
+                       "Non, mes disponibilités varient selon les semaines. Expliquez selon quelle organisation :"], L),
+               _lignes([("", ""), ("", "")], L, 10.5 * mm),
+               Paragraph("Validation des informations", F["q"]), _choix([certif], L), Spacer(1, 3 * mm)]
+        sig = Table([[Paragraph("<b>Date :</b>", F["r"]), Paragraph("<b>Signature :</b>", F["r"])]],
+                    colWidths=[L * 0.35, L * 0.65], rowHeights=34 * mm)
+        sig.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1, NOIR), ("LINEAFTER", (0, 0), (0, 0), 0.7, TRAIT),
+                                 ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        st += [sig, Spacer(1, 4 * mm),
+               Paragraph("<b>Merci de remettre ce formulaire complété et signé à AID’AUX avant le 31/01/2027.</b>", F["r"])]
     doc.build(st)
     return buf.getvalue()
