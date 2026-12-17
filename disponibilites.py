@@ -7,6 +7,8 @@ Form). Il peut rouvrir le lien pour modifier / corriger ses réponses.
 - Côté appli (connecté) : liste des salariés, envoi du lien, relance, réponses,
   export CSV.
 - Côté salarié (public, via le jeton du lien) : /disponibilites/<jeton>
+- Modifications blocables salarié par salarié (bouton « Bloquer ») : le lien affiche
+  alors un message invitant à contacter Magalie. L'équipe connectée peut toujours corriger.
 - Pas de relance automatique : Magalie relance elle-même depuis la section.
 - Mails envoyés uniquement depuis la boîte de Magalie Fux ; section et réponses
   réservées à Magalie Fux, Marie Mischel et Léa Goetz (variable DISPOS_ACCES).
@@ -63,6 +65,8 @@ def init_db():
                 )
                 """
             )
+            cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS bloque_le TIMESTAMPTZ")
+            cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS bloque_par TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -228,14 +232,14 @@ def api_liste():
             cur.execute(
                 """SELECT s.id, s.nom, s.agence, s.email, COALESCE(s.categorie,'terrain') AS categorie,
                           d.jeton, d.envoye_le, d.envoye_a, d.nb_relances, d.relance_le,
-                          d.reponse, d.repondu_le, d.modifie_le
+                          d.reponse, d.repondu_le, d.modifie_le, d.bloque_le, d.bloque_par
                    FROM dossiers_salaries s LEFT JOIN dossiers_dispos d ON d.salarie_id = s.id
                    WHERE s.actif ORDER BY s.nom"""
             )
             lignes = []
             for r in cur.fetchall():
                 r = dict(r)
-                for k in ("envoye_le", "relance_le", "repondu_le", "modifie_le"):
+                for k in ("envoye_le", "relance_le", "repondu_le", "modifie_le", "bloque_le"):
                     r[k] = _fmt_dt(r[k])
                 r["lien"] = _lien(request.url_root, r["jeton"]) if r.get("jeton") else ""
                 r.pop("jeton", None)
@@ -320,6 +324,30 @@ def api_lien(sid):
     finally:
         conn.close()
     return jsonify({"ok": True, "lien": _lien(request.url_root, jeton)})
+
+
+@bp.route("/api/dispos/blocage/<int:sid>", methods=["POST"])
+def api_blocage(sid):
+    """Bloque ou débloque la modification de la réponse par le salarié."""
+    bloquer = (request.get_json(silent=True) or {}).get("bloquer")
+    if not isinstance(bloquer, bool):
+        return jsonify({"ok": False, "erreur": "Demande incomplète"}), 400
+    conn = auth._conn()
+    try:
+        with conn.cursor() as cur:
+            if bloquer:
+                cur.execute("""UPDATE dossiers_dispos SET bloque_le=now(), bloque_par=%s
+                               WHERE salarie_id=%s AND repondu_le IS NOT NULL""",
+                            (session.get("user_email"), sid))
+            else:
+                cur.execute("UPDATE dossiers_dispos SET bloque_le=NULL, bloque_par=NULL WHERE salarie_id=%s", (sid,))
+            trouve = cur.rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    if not trouve:
+        return jsonify({"ok": False, "erreur": "Ce salarié n'a pas encore répondu"}), 404
+    return jsonify({"ok": True, "bloque": bloquer})
 
 
 @bp.route("/api/dispos/export.pdf")
@@ -492,7 +520,29 @@ def _salarie_du_jeton(cur, jeton):
     return cur.fetchone()
 
 
-def _formulaire(v, erreurs, deja):
+CADENAS = ('<span style="display:inline-grid;place-items:center;width:76px;height:76px;border-radius:50%;'
+           'background:#ECFBFB;color:#1B2A6B">'
+           '<svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><rect x="4.5" y="10.5" width="15" height="10.5" rx="3"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.6v2.3"/></svg></span>')
+
+
+def _page_bloquee(v):
+    """Page vue par le salarié quand ses modifications sont bloquées : message + ses réponses en lecture seule."""
+    lignes = [(j.capitalize(), v.get(j, "")) for j in JOURS]
+    lignes += [("Week-ends", week_end_txt(v)), ("Jours fériés", v.get("feries", ""))]
+    if v.get("organisation"):
+        lignes.append(("Organisation", v["organisation"]))
+    tr = "".join(f'<tr><td style="padding:8px 10px 8px 0;border-top:1px solid #EEF0F5;font-weight:600;width:35%;'
+                 f'vertical-align:top">{escape(k)}</td><td style="padding:8px 0;border-top:1px solid #EEF0F5;'
+                 f'overflow-wrap:anywhere">{escape(str(x))}</td></tr>' for k, x in lignes)
+    return _page('<div class="c done">' + CADENAS + '<h2>Vos disponibilités sont enregistrées</h2>'
+                 '<p>Elles ne peuvent plus être modifiées depuis ce lien.</p>'
+                 f'<p>Si vous souhaitez modifier une disponibilité, merci de contacter <b>{escape(EXPEDITEUR_NOM)}</b> :<br>'
+                 f'<a href="mailto:{escape(EXPEDITEUR)}">{escape(EXPEDITEUR)}</a></p></div>'
+                 '<div class="c"><div class="q">Vos réponses enregistrées</div>'
+                 f'<table style="width:100%;border-collapse:collapse;font-size:15px">{tr}</table></div>')
+
+
+def _formulaire(v, erreurs, deja, bloque=False):
     MSG = '<div class="msg">Cette question est obligatoire.</div>'
 
     def champ(cle, question, requis=True, multi=False):
@@ -507,7 +557,11 @@ def _formulaire(v, erreurs, deja):
     intro = INTRO.replace("<p><b>Important :</b></p>\n<ul>", '<div class="imp"><b class="t">Important :</b><ul>') \
                  .replace("</ul>\n<p>Nous vous remercions", "</ul></div>\n<p>Nous vous remercions")
     h = [f'<div class="c">{intro}<div class="reqn">* Indique une question obligatoire</div></div>']
-    if deja:
+    if bloque:  # seule l'équipe connectée arrive ici
+        h.append('<div class="alert">Les modifications sont bloquées pour ce salarié. Vous pouvez corriger sa réponse '
+                 'car vous êtes connecté(e) à Aid\'Aux Dossiers ; le salarié, lui, voit un message l\'invitant à '
+                 f'contacter {escape(EXPEDITEUR_NOM)}.</div>')
+    elif deja:
         h.append(f'<div class="ok">✅ Vous avez déjà envoyé vos disponibilités le <b>{deja}</b>. '
                  'Vous pouvez les modifier ci-dessous puis cliquer de nouveau sur « Envoyer ».</div>')
     if erreurs:
@@ -603,11 +657,15 @@ def formulaire(jeton):
                 return _page('<div class="c t"><h1>Lien invalide</h1><p>Ce lien n\'est pas (ou plus) valable. '
                              'Merci de contacter le service administratif AID\'Aux.</p></div>'), 404
             deja = d["repondu_le"].astimezone().strftime("%d/%m/%Y") if d["repondu_le"] else ""
+            bloque = d["bloque_le"] is not None
+            equipe = auth.est_connecte() and _acces_ok()
+            if bloque and not equipe:
+                return _page_bloquee(d["reponse"] or {}), 403 if request.method == "POST" else 200
             if request.method == "GET":
                 v = dict(d["reponse"] or {})
                 v.setdefault("nom", _nom_famille(d["s_nom"]))
                 v.setdefault("prenom", _prenom(d["s_nom"]))
-                return _formulaire(v, set(), deja)
+                return _formulaire(v, set(), deja, bloque)
             f = request.form
             v = {k: str(f.get(k, "")).strip()[:1000] for k in ["nom", "prenom", *JOURS, "feries", "organisation"]}
             v["identiques"] = f.get("identiques") if f.get("identiques") in ("oui", "non") else ""
@@ -635,11 +693,14 @@ def formulaire(jeton):
             else:
                 erreurs.add("signature")
             if erreurs:
-                return _formulaire(v, erreurs, deja)
+                return _formulaire(v, erreurs, deja, bloque)
             premiere = d["repondu_le"] is None
             cur.execute("""UPDATE dossiers_dispos SET reponse=%s, modifie_le=now(),
-                           repondu_le=COALESCE(repondu_le, now()) WHERE salarie_id=%s""",
-                        (Json(v), d["salarie_id"]))
+                           repondu_le=COALESCE(repondu_le, now())
+                           WHERE salarie_id=%s AND (bloque_le IS NULL OR %s)""",
+                        (Json(v), d["salarie_id"], equipe))
+            if not cur.rowcount:  # bloqué pendant l'envoi du formulaire
+                return _page_bloquee(d["reponse"] or {}), 403
             _feed(cur, f"Disponibilités {'reçues' if premiere else 'modifiées'} : {d['s_nom']}", "teal")
         conn.commit()
     finally:
