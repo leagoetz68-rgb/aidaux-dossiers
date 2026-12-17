@@ -543,7 +543,7 @@ textarea.fm-in{resize:vertical;min-height:48px;overflow:hidden;display:block}
       <button class="hb" id="mailsBtn" title="Historique de tous les mails de rappel envoyés">Mails envoyés</button>
       <button class="hb" id="xjBtn" title="Noter maintenant dans le Journal Ximi ce qui manque (sinon c’est fait automatiquement chaque matin)">Journal Ximi</button>
     </nav><input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
-    {% if acces_dispos %}<button class="hb hb-solo" id="dispoBtn" title="Section réservée à Magalie, Marie et Léa">Disponibilités</button>{% endif %}
+    {% if acces_dispos %}<button class="hb hb-solo" id="dispoBtn" title="Section réservée à Magalie Fux, Magali Metz, Marie et Léa">Disponibilités</button>{% endif %}
     <button class="hb-main" id="addBtn">+ Ajouter un salarié</button>
     <a class="hb-out" href="/logout">Se déconnecter</a>
   </div>
@@ -2136,7 +2136,7 @@ async function ouvrirDispos(){
   if(!el){el=document.createElement("div");el.id="rdvPanel";el.className="rdv-ov";document.body.appendChild(el)}
   el.hidden=false;document.body.classList.add("fm-open");
   el.innerHTML=`<div class="rdv-box"><div class="rdv-h"><h3>🗓️ Disponibilités</h3><button class="btn light" data-rdvclose>Fermer</button></div><div class="empty small">Chargement…</div></div>`;
-  await chargerDispos();if(!DISPOS){toast("Section réservée à Magalie, Marie et Léa");fermerRdv();return}
+  await chargerDispos();if(!DISPOS){toast("Section réservée à Magalie Fux, Magali Metz, Marie et Léa");fermerRdv();return}
   if(!DSP_SEL.size)DISPOS.lignes.filter(l=>dspCible(l)&&dspEtat(l)==="no"&&l.email).forEach(l=>DSP_SEL.add(l.id));
   dessinerDispos()}
 function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||el.hidden||!DISPOS)return;
