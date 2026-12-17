@@ -402,7 +402,7 @@ a.btn{text-decoration:none;display:inline-block}
 .dsp-li{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:9px 10px;border-radius:10px}
 .dsp-li:hover{background:var(--bg)}.dsp-li small{display:block;color:var(--ink2);font-size:12px}
 .dsp-st{font-size:12px;border-radius:999px;padding:3px 9px;white-space:nowrap}.dsp-ok{background:var(--teal-soft);color:var(--teal-ink)}
-.dsp-wait{background:var(--coral-soft);color:var(--coral)}.dsp-no{background:var(--gray-soft);color:var(--ink2)}
+.dsp-wait{background:var(--coral-soft);color:var(--coral)}.dsp-no{background:var(--gray-soft);color:var(--ink2)}.dsp-lock{background:var(--navy);color:#fff}
 .dsp-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.dsp-act .chip{padding:4px 10px;font-size:12px}
 .dsp-rep{grid-column:2/4;background:var(--bg);border-radius:10px;padding:10px 12px;font-size:13px}
 .dsp-rep table{border-collapse:collapse;width:100%}.dsp-rep td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -2124,6 +2124,7 @@ document.addEventListener("click",ev=>{const t=ev.target.closest&&ev.target.clos
   if(t.id==="mlGo")envoyerMail(t);else ouvrirMail(t.dataset.mailrel)},true);
 
 // ======== Mise à jour des disponibilités intervenants (formulaire par lien personnel) ========
+const ICO_LOCK='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><rect x="4.5" y="10.5" width="15" height="10.5" rx="3"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.6v2.3"/></svg>',ICO_UNLOCK='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><rect x="4.5" y="10.5" width="15" height="10.5" rx="3"/><path d="M8 10.5V7a4 4 0 0 1 7.7-1.5"/><path d="M12 14.6v2.3"/></svg>';
 let DSP_VIS=[],DISPOS=null,DISPOS_STAT=null,DSP_F="tous",DSP_Q="",DSP_SEL=new Set(),DSP_OPEN=null;
 async function chargerDispos(){try{const j=await api("/api/dispos");DISPOS=j;
   DISPOS_STAT={env:j.lignes.filter(l=>l.envoye_le).length,rep:j.lignes.filter(l=>l.repondu_le).length};
@@ -2151,10 +2152,11 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
       <span style="flex:1"></span><button class="chip" data-dsptous="1">☑️ Tout sélectionner</button><button class="chip" data-dsptous="0">⬜ Tout désélectionner</button></div>
     <div class="rdv-list">${l.length?l.map(x=>{const e=dspEtat(x),r=x.reponse;
       return `<div class="dsp-li" id="dspli-${x.id}"><input type="checkbox" data-dspsel="${x.id}" ${DSP_SEL.has(x.id)?"checked":""} ${x.email?"":"disabled title='Pas d’adresse mail'"}>
-      <div><b>${esc(x.nom)}</b> <span class="dsp-st dsp-${e}">${st[e]}</span>
+      <div><b>${esc(x.nom)}</b> <span class="dsp-st dsp-${e}">${st[e]}</span>${x.bloque_le?` <span class="dsp-st dsp-lock" title="Bloqué le ${fmt(x.bloque_le.slice(0,10))}${x.bloque_par?" par "+esc(x.bloque_par):""}">${ICO_LOCK} Bloqué</span>`:""}
         <small>${esc(x.agence)} · ${x.email?"✉️ "+esc(x.email):"⚠️ pas d’adresse mail"}${x.envoye_le?" · envoyé le "+fmt(x.envoye_le.slice(0,10)):""}${x.nb_relances?" · "+x.nb_relances+" relance"+(x.nb_relances>1?"s":""):""}${x.repondu_le?" · répondu le "+fmt(x.repondu_le.slice(0,10)):""}${x.modifie_le&&x.modifie_le!==x.repondu_le?" · modifié le "+fmt(x.modifie_le.slice(0,10)):""}</small></div>
       <div class="dsp-act">${r?`<a class="chip" style="text-decoration:none" href="/api/dispos/export.pdf?sid=${x.id}">PDF</a><button class="chip" data-dspvoir="${x.id}">${DSP_OPEN===x.id?"Masquer":"Voir"} la réponse</button>`:""}
         <button class="chip" data-dsplien="${x.id}" title="Ouvrir le formulaire du salarié (pour le remplir ou le corriger à sa place)">✏️ ${r?"Modifier":"Remplir"}</button>
+        ${r?`<button class="chip" data-dspbloc="${x.id}" aria-pressed="${!!x.bloque_le}" title="${x.bloque_le?"Autoriser de nouveau le salarié à modifier sa réponse":"Empêcher le salarié de modifier sa réponse"}">${x.bloque_le?ICO_UNLOCK+" Débloquer":ICO_LOCK+" Bloquer"}</button>`:""}
         <button class="chip" data-dspcopie="${x.id}" title="Copier le lien personnel">🔗 Lien</button>
         ${x.email?`<button class="chip" data-dspenv="${x.id}">${ICO_MAIL} ${x.envoye_le?"Relancer":"Envoyer"}</button>`:""}</div>
       ${r&&DSP_OPEN===x.id?`<div class="dsp-rep"><div style="display:flex;justify-content:flex-end;margin-bottom:6px"><a class="btn teal" style="padding:7px 14px;font-size:13px" href="/api/dispos/export.pdf?sid=${x.id}">Télécharger le PDF de ${esc(x.nom)}</a></div><table>
@@ -2185,7 +2187,7 @@ async function dspEnvoyer(ids){if(!ids.length){toast("Sélectionnez au moins un 
     await chargerDispos();dessinerDispos();load()}
   catch(e){if(e.message!=="login")toast(e.message);dessinerDispos()}}
 async function dspLien(id){const j=await api("/api/dispos/lien/"+id,{method:"POST"});return j.lien}
-document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.target.closest("#dispoBtn,#dispoCard,[data-dspf],[data-dspvoir],[data-dsplien],[data-dspcopie],[data-dspenv],#dspGo,[data-dspsel],[data-dsptous]");if(!t)return;
+document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.target.closest("#dispoBtn,#dispoCard,[data-dspf],[data-dspvoir],[data-dsplien],[data-dspcopie],[data-dspenv],[data-dspbloc],#dspGo,[data-dspsel],[data-dsptous]");if(!t)return;
   if(t.id==="dispoBtn"||t.id==="dispoCard"){DSP_SEL=new Set();DSP_OPEN=null;ouvrirDispos();return}
   if(t.dataset.dspsel){const i=+t.dataset.dspsel;t.checked?DSP_SEL.add(i):DSP_SEL.delete(i);const b=document.getElementById("dspGo");if(b)b.innerHTML=ICO_MAIL+" Envoyer le lien aux "+DSP_SEL.size+" sélectionné"+(DSP_SEL.size>1?"s":"");return}
   if(t.dataset.dsptous){DSP_VIS.filter(x=>x.email).forEach(x=>t.dataset.dsptous==="1"?DSP_SEL.add(x.id):DSP_SEL.delete(x.id));dessinerDispos();return}
@@ -2193,6 +2195,11 @@ document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.targe
   if(t.dataset.dspvoir){const i=+t.dataset.dspvoir;DSP_OPEN=DSP_OPEN===i?null:i;dessinerDispos();if(DSP_OPEN){const el=document.getElementById("dspli-"+i);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})}return}
   if(t.id==="dspGo"){dspEnvoyer([...DSP_SEL]);return}
   if(t.dataset.dspenv){dspEnvoyer([+t.dataset.dspenv]);return}
+  if(t.dataset.dspbloc){const i=+t.dataset.dspbloc,x=DISPOS.lignes.find(z=>z.id===i);if(!x)return;const bloquer=!x.bloque_le;t.disabled=true;
+    try{await api("/api/dispos/blocage/"+i,{method:"POST",body:JSON.stringify({bloquer})});await chargerDispos();
+      toast(bloquer?"Modifications bloquées pour "+x.nom:x.nom+" peut de nouveau modifier sa réponse")}
+    catch(e){if(e.message!=="login")toast(e.message)}
+    const y=document.querySelector("#rdvPanel .rdv-list"),p=y?y.scrollTop:0;dessinerDispos();const n=document.querySelector("#rdvPanel .rdv-list");if(n)n.scrollTop=p;return}
   try{if(t.dataset.dsplien){const w=window.open("","_blank");const u=await dspLien(t.dataset.dsplien);if(w)w.location=u;else location.href=u;return}
     if(t.dataset.dspcopie){const u=await dspLien(t.dataset.dspcopie);await navigator.clipboard.writeText(u).then(()=>toast("Lien copié"),()=>prompt("Lien personnel :",u));chargerDispos().then(dessinerDispos)}}
   catch(e){if(e.message!=="login")toast(e.message)}});
