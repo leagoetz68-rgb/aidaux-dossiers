@@ -2156,7 +2156,7 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
         <small>${esc(x.agence)} · ${x.email?"✉️ "+esc(x.email):"⚠️ pas d’adresse mail"}${x.envoye_le?" · envoyé le "+fmt(x.envoye_le.slice(0,10)):""}${x.nb_relances?" · "+x.nb_relances+" relance"+(x.nb_relances>1?"s":""):""}${x.repondu_le?" · répondu le "+fmt(x.repondu_le.slice(0,10)):""}${x.modifie_le&&x.modifie_le!==x.repondu_le?" · modifié le "+fmt(x.modifie_le.slice(0,10)):""}</small></div>
       <div class="dsp-act">${r?`<a class="chip" style="text-decoration:none" href="/api/dispos/export.pdf?sid=${x.id}">PDF</a><button class="chip" data-dspvoir="${x.id}">${DSP_OPEN===x.id?"Masquer":"Voir"} la réponse</button>`:""}
         <button class="chip" data-dsplien="${x.id}" title="Ouvrir le formulaire du salarié (pour le remplir ou le corriger à sa place)">✏️ ${r?"Modifier":"Remplir"}</button>
-        ${r?`<button class="chip" data-dspbloc="${x.id}" aria-pressed="${!!x.bloque_le}" title="${x.bloque_le?"Autoriser de nouveau le salarié à modifier sa réponse":"Empêcher le salarié de modifier sa réponse"}">${x.bloque_le?ICO_UNLOCK+" Débloquer":ICO_LOCK+" Bloquer"}</button>`:""}
+        ${r||x.envoye_le?`<button class="chip" data-dspbloc="${x.id}" aria-pressed="${!!x.bloque_le}" title="${x.bloque_le?"Rouvrir le formulaire au salarié":"Empêcher le salarié de remplir ou modifier son formulaire"}">${x.bloque_le?ICO_UNLOCK+" Débloquer":ICO_LOCK+" Bloquer"}</button>`:""}
         <button class="chip" data-dspcopie="${x.id}" title="Copier le lien personnel">🔗 Lien</button>
         ${x.email?`<button class="chip" data-dspenv="${x.id}">${ICO_MAIL} ${x.envoye_le?"Relancer":"Envoyer"}</button>`:""}</div>
       ${r&&DSP_OPEN===x.id?`<div class="dsp-rep"><div style="display:flex;justify-content:flex-end;margin-bottom:6px"><a class="btn teal" style="padding:7px 14px;font-size:13px" href="/api/dispos/export.pdf?sid=${x.id}">Télécharger le PDF de ${esc(x.nom)}</a></div><table>
@@ -2197,7 +2197,7 @@ document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.targe
   if(t.dataset.dspenv){dspEnvoyer([+t.dataset.dspenv]);return}
   if(t.dataset.dspbloc){const i=+t.dataset.dspbloc,x=DISPOS.lignes.find(z=>z.id===i);if(!x)return;const bloquer=!x.bloque_le;t.disabled=true;
     try{await api("/api/dispos/blocage/"+i,{method:"POST",body:JSON.stringify({bloquer})});await chargerDispos();
-      toast(bloquer?"Modifications bloquées pour "+x.nom:x.nom+" peut de nouveau modifier sa réponse")}
+      toast(bloquer?"Formulaire bloqué pour "+x.nom:"Formulaire débloqué pour "+x.nom)}
     catch(e){if(e.message!=="login")toast(e.message)}
     const y=document.querySelector("#rdvPanel .rdv-list"),p=y?y.scrollTop:0;dessinerDispos();const n=document.querySelector("#rdvPanel .rdv-list");if(n)n.scrollTop=p;return}
   try{if(t.dataset.dsplien){const w=window.open("","_blank");const u=await dspLien(t.dataset.dsplien);if(w)w.location=u;else location.href=u;return}
