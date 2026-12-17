@@ -9,6 +9,8 @@ Form). Il peut rouvrir le lien pour modifier / corriger ses réponses.
 - Côté salarié (public, via le jeton du lien) : /disponibilites/<jeton>
 - Formulaire blocable salarié par salarié dès l'envoi du lien (bouton « Bloquer ») : le lien affiche
   alors un message invitant à contacter Magalie. L'équipe connectée peut toujours corriger.
+- Formulaire papier à imprimer (nom pré-rempli) pour les salariés peu à l'aise avec l'informatique ;
+  l'équipe recopie ensuite les réponses via « Remplir » en cochant « signé sur papier ».
 - Pas de relance automatique : Magalie relance elle-même depuis la section.
 - Mails envoyés uniquement depuis la boîte de Magalie Fux ; section et réponses
   réservées à Magalie Fux, Magali Metz, Marie Mischel et Léa Goetz (variable DISPOS_ACCES).
@@ -156,6 +158,13 @@ def week_end_txt(v):
     return "Oui"
 
 
+def signature_txt(v):
+    """« Signé électroniquement le … » ou « Signé sur papier le … » (vide si pas signé)."""
+    if v.get("papier"):
+        return f"Signé sur papier le {v.get('signe_le', '')}"
+    return f"Signé électroniquement le {v.get('signe_le', '')}" if v.get("signature") else ""
+
+
 def _notifier(nom_salarie, v, premiere, sig_url=""):
     """Mail à Magalie et Marie avec toutes les réponses du salarié (un mail par personne, sans copie)."""
     qui = f"{v.get('nom', '')} {v.get('prenom', '')}".strip() or nom_salarie
@@ -167,7 +176,7 @@ def _notifier(nom_salarie, v, premiere, sig_url=""):
     if v.get("organisation"):
         lignes.append(("Organisation si variable", v["organisation"]))
     lignes.append(("Validation", "Certifié par le salarié" if v.get("certifie") else ""))
-    lignes.append(("Signature", f"Signé électroniquement le {v.get('signe_le', '')}" if v.get("signature") else ""))
+    lignes.append(("Signature", signature_txt(v)))
     sig_html = (f'<p style="margin:14px 0 4px;font-weight:bold">Signature du salarié :</p>'
                 f'<img src="{sig_url}" alt="Signature" width="300" style="border:1px solid #E5E7EB;border-radius:6px">'
                 if sig_url and v.get("signature") else "")
@@ -352,6 +361,25 @@ def api_blocage(sid):
     if not trouve:
         return jsonify({"ok": False, "erreur": "Le lien n'a pas encore été envoyé à ce salarié"}), 404
     return jsonify({"ok": True, "bloque": bloquer})
+
+
+@bp.route("/api/dispos/vierge.pdf")
+def api_vierge_pdf():
+    """Formulaire papier vierge, nom pré-rempli : un recto verso par salarié (?ids=1,2,3)."""
+    ids = [int(x) for x in request.args.get("ids", "").split(",") if x.isdigit()][:500]
+    conn = auth._conn()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT nom FROM dossiers_salaries WHERE actif AND id = ANY(%s) ORDER BY nom", (ids,))
+            noms = [r["nom"] for r in cur.fetchall()]
+    finally:
+        conn.close()
+    if not noms:
+        return jsonify({"ok": False, "erreur": "Aucun salarié sélectionné"}), 404
+    contenu = pdf_dispos.generer_vierges([(_nom_famille(n), _prenom(n)) for n in noms], JOURS, INTRO, SECTION, CERTIF)
+    suffixe = "_" + re.sub(r"[^A-Za-z0-9]+", "_", noms[0]).strip("_") if len(noms) == 1 else "s"
+    return Response(contenu, mimetype="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=formulaire{suffixe}_disponibilites_2027.pdf"})
 
 
 @bp.route("/api/dispos/export.pdf")
@@ -551,7 +579,7 @@ def _page_bloquee(v):
                  f'<table style="width:100%;border-collapse:collapse;font-size:15px">{tr}</table></div>')
 
 
-def _formulaire(v, erreurs, deja, bloque=False):
+def _formulaire(v, erreurs, deja, bloque=False, equipe=False):
     MSG = '<div class="msg">Cette question est obligatoire.</div>'
 
     def champ(cle, question, requis=True, multi=False):
@@ -634,7 +662,19 @@ def _formulaire(v, erreurs, deja, bloque=False):
              '<div class="sig"><canvas id="sigc"></canvas><span class="sigph" id="sigph">Signez ici</span></div>'
              '<div class="sigbar"><button type="button" class="cpb" id="sigclr">Effacer la signature</button></div>'
              '<input type="hidden" name="signature" id="sigv">'
-             f'{"<div class=msg>Merci de signer pour valider le formulaire.</div>" if e else ""}</div></div>')
+             f'{"<div class=msg>Merci de signer pour valider le formulaire.</div>" if e else ""}</div>')
+    if equipe:  # visible seulement par l'équipe connectée, qui recopie un formulaire papier
+        e = "papier_le" in erreurs
+        iso = escape(str(v.get("papier_le", "")))
+        h.append(f'<div class="f{" err" if e else ""}"><label class="r"><input type="checkbox" name="papier" value="1"'
+                 f'{" checked" if v.get("papier") else ""}><span><b>Le salarié a signé sur papier</b><br>'
+                 'Réservé à l\'équipe : à cocher quand vous recopiez un formulaire papier. La signature ci-dessus '
+                 'n\'est alors pas nécessaire. Conservez l\'original signé.</span></label>'
+                 '<div class="q" style="margin:12px 0 6px;font-size:14px">Date de signature sur le papier</div>'
+                 f'<input type="date" name="papier_le" value="{iso}" style="font:inherit;font-size:15px;padding:10px 12px;'
+                 'border:1.5px solid #D7DBE8;border-radius:10px;background:#FAFBFD">'
+                 f'{"<div class=msg>Indiquez la date de signature écrite sur le papier.</div>" if e else ""}</div>')
+    h.append('</div>')
     h.append('<div class="bar"><button type="submit">Envoyer</button></div></form>')
     return _page("".join(h))
 
@@ -674,7 +714,7 @@ def formulaire(jeton):
                 v = dict(d["reponse"] or {})
                 v.setdefault("nom", _nom_famille(d["s_nom"]))
                 v.setdefault("prenom", _prenom(d["s_nom"]))
-                return _formulaire(v, set(), deja, bloque)
+                return _formulaire(v, set(), deja, bloque, equipe)
             f = request.form
             v = {k: str(f.get(k, "")).strip()[:1000] for k in ["nom", "prenom", *JOURS, "feries", "organisation"]}
             v["identiques"] = f.get("identiques") if f.get("identiques") in ("oui", "non") else ""
@@ -696,13 +736,23 @@ def formulaire(jeton):
             if not v["certifie"]:
                 erreurs.add("certifie")
             sig = str(f.get("signature", ""))
-            if sig.startswith("data:image/png;base64,") and len(sig) < 400000:
+            if equipe and f.get("papier") == "1":  # formulaire papier recopié par l'équipe
+                v["papier"] = True
+                v["papier_le"] = str(f.get("papier_le", ""))[:10]
+                try:
+                    jour_sig = datetime.date.fromisoformat(v["papier_le"])
+                    if not datetime.date(2026, 1, 1) <= jour_sig <= datetime.date.today():
+                        raise ValueError
+                    v["signe_le"] = jour_sig.strftime("%d/%m/%Y")
+                except ValueError:
+                    erreurs.add("papier_le")
+            elif sig.startswith("data:image/png;base64,") and len(sig) < 400000:
                 v["signature"] = sig
                 v["signe_le"] = datetime.datetime.now().strftime("%d/%m/%Y à %H:%M")
             else:
                 erreurs.add("signature")
             if erreurs:
-                return _formulaire(v, erreurs, deja, bloque)
+                return _formulaire(v, erreurs, deja, bloque, equipe)
             premiere = d["repondu_le"] is None
             cur.execute("""UPDATE dossiers_dispos SET reponse=%s, modifie_le=now(),
                            repondu_le=COALESCE(repondu_le, now())
@@ -719,7 +769,7 @@ def formulaire(jeton):
     resume = " ; ".join(f"{j.capitalize()} : {v.get(j, '')}" for j in JOURS)
     _noter_ximi(d["s_nom"],
                 f"Formulaire « Mise à jour des disponibilités 2027 » {'complété' if premiere else 'modifié'} "
-                f"et signé électroniquement le {v.get('signe_le', '')} (Aid'Aux Dossiers). {resume}. "
+                f"– {signature_txt(v)} (Aid'Aux Dossiers). {resume}. "
                 f"Week-ends : {week_end_txt(v)}. Jours fériés : {v.get('feries', '')}. "
                 f"Identiques chaque semaine : {'Oui' if v.get('identiques') == 'oui' else 'Non'}."
                 + (f" Organisation : {v['organisation']}." if v.get("organisation") else ""), d.get("envoye_a"))
