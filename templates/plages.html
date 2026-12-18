@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plages de disponibilité – {{ data.nom }}</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>window.DATA={{ data|tojson }};</script>
+{% raw %}
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#0b0f1c;--mut:#4a5368;--zone:#f3f4fa;--line:#d4d8ea;--acc:#273480;--acc2:#273480;--ok:#00a8a9;--no:#e94b26;--warn:#8a4b00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px}
+button{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--acc2);background:transparent;color:var(--acc2);font-weight:600;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+header{background:var(--acc);color:#fff;padding:22px 0 20px;border-bottom:6px solid #00a8a9}
+header h1{font-size:clamp(26px,4vw,38px)}
+header p{margin:6px 0 0;max-width:80ch;opacity:.92}
+#parite{display:inline-block;margin-top:10px;background:#fff;color:#273480;font-weight:600;border-radius:4px;padding:2px 10px;font-size:14px}
+.id{background:var(--zone);border-bottom:1px solid var(--line);padding:18px 0}
+.id .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mut)}
+.full{grid-column:1/-1}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.note{font-size:13px;color:var(--mut)}
+.rep{grid-column:1/-1;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:14px}
+.rep table{border-collapse:collapse;width:100%}.rep td{padding:3px 8px;border-bottom:1px solid #eceef4;vertical-align:top}.rep td:first-child{font-weight:600;width:200px;color:var(--mut)}
+.rep td.ko{color:var(--warn);font-weight:600}
+.jours{padding:24px 0}
+.jours h2{font-size:28px;margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-top:16px}
+.jour{border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px;align-content:start}
+.jour.we{background:var(--zone)}
+.jour.rep2{background:#eceef4}
+.jour h3{margin:0;font-family:"Space Grotesk",sans-serif;font-size:20px;display:flex;justify-content:space-between;align-items:baseline}
+.jour h3 small{font-family:Inter,sans-serif;font-size:13px;font-weight:500;color:var(--mut)}
+.src{font-size:13px;color:var(--mut);margin:0}.src b{color:var(--ink)}.src.ko b{color:var(--warn)}
+.plage{display:grid;grid-template-columns:1fr 1fr 44px;gap:6px;padding:8px;border-radius:6px;border-left:4px solid var(--ok);background:var(--bg);box-shadow:0 0 0 1px var(--line)}
+.plage.indispo{border-left-color:var(--no)}
+.plage select,.plage input[type=time]{width:100%;padding:6px 8px}
+.plage .x{grid-row:1/3;grid-column:3;padding:0;border-color:var(--line);color:var(--mut);font-size:20px}
+.plage .h{grid-column:1/3;display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
+.plage .h span{color:var(--mut)}
+.plage .jt{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);font-weight:500;min-height:32px}
+.plage .jt input{min-height:0;width:20px;height:20px}
+.plage.all .h{opacity:.35;pointer-events:none}
+.add{border-style:dashed;width:100%}
+.vide{font-size:14px;color:var(--mut);margin:0}
+.rp{grid-template-columns:auto 1fr;align-items:center;gap:8px;background:#fff7e0;border:1px solid #f0d58a;border-radius:6px;padding:6px 8px;color:#5c4300}
+.rp select{padding:4px 8px;min-height:40px}
+.outils{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#alertes{margin-top:14px;display:grid;gap:6px}
+#alertes p{margin:0;padding:8px 12px;border-left:4px solid var(--warn);background:var(--zone);color:var(--warn);font-size:14px;font-weight:500}
+.sortie{background:var(--zone);border-top:1px solid var(--line);padding:24px 0 40px}
+.sortie h2{font-size:28px}
+.apercu{background:#fff;color:#000;border-radius:8px;padding:16px;margin-top:14px;box-shadow:0 0 0 1px var(--line)}
+.sortie .bar{margin-top:14px}
+#code{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;margin-top:10px}
+details summary{cursor:pointer;font-weight:600;margin-top:18px;min-height:32px}
+ol.aide{margin:8px 0 0;padding-left:22px;font-size:14px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1 id="titre">Plages de disponibilité</h1>
+<p id="sous"></p>
+<span id="parite"></span>
+</div></header>
+
+<section class="id"><div class="wrap">
+<label>Date d'effet<input id="effet" type="date"></label>
+<label class="full">Observations complémentaires (facultatif)<textarea id="obs" rows="2"></textarea></label>
+<div class="rep" id="reponses"></div>
+<div class="bar full">
+<button id="reset">Repartir des réponses du salarié</button>
+<span class="note" id="msg"></span>
+</div>
+</div></section>
+
+<section class="jours"><div class="wrap">
+<h2>Plages par jour</h2>
+<p class="note" style="margin:0">Les plages sont reprises des réponses du salarié. <b>Choisissez le repos hebdomadaire</b> dans chaque carte, vérifiez, puis copiez le tableau en bas de page. Tout est enregistré automatiquement.</p>
+<div class="outils">
+<button id="copLun">Recopier le lundi sur mardi → vendredi</button>
+<button id="copTout">Recopier le lundi sur mardi → dimanche</button>
+</div>
+<div id="alertes"></div>
+<div class="grid" id="grid"></div>
+</div></section>
+
+<section class="sortie"><div class="wrap">
+<h2>Tableau pour l'avenant</h2>
+<p class="note" style="margin:4px 0 0">Copiez, puis collez directement dans Ximi (champ « Plages de disponibilités/indisponibilités ») ou dans Word.</p>
+<div class="bar">
+<button class="pri" id="cpTab">Copier le tableau mis en forme</button>
+<button id="cpCode">Copier le code HTML</button>
+<span class="note" id="cpMsg"></span>
+</div>
+<div class="apercu" id="apercu"></div>
+<details><summary>Voir le code HTML</summary><textarea id="code" readonly></textarea></details>
+</div></section>
+
+<script>
+{
+const D=window.DATA,R=D.reponse||{};
+const JOURS=[['lun','Lundi','lundi'],['mar','Mardi','mardi'],['mer','Mercredi','mercredi'],['jeu','Jeudi','jeudi'],['ven','Vendredi','vendredi'],['sam','Samedi','samedi'],['dim','Dimanche','dimanche']];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let uid=1;
+const P=(type,sem,de,a,all=false)=>({id:uid++,type,sem,de,a,all});
+const vide=p=>!p.all&&!p.de&&!p.a;
+
+/* ---- lecture des réponses libres du salarié ---- */
+const tm=s=>{let m=s.match(/^(\d{1,2})\s*(?:h|:)\s*(\d{2})?$/i)||s.match(/^(\d{1,2})$/);if(!m)return null;const h=+m[1],mi=+(m[2]||0);if(h>24||mi>59)return null;return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')};
+function parseJour(t){t=String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+ if(!t)return{pl:[],ok:false};
+ if(/^(non|aucune?|indispo|pas dispo|repos|-|\/)/.test(t)||/indisponible|pas disponible/.test(t))return{pl:[{type:'indispo',all:true}],ok:true};
+ if(/toute la journee|journee entiere|^oui$|^dispo(nible)?$/.test(t))return{pl:[{type:'dispo',all:true}],ok:true};
+ const re=/(\d{1,2}\s*(?:h|:)?\s*\d{0,2})\s*(?:-|–|a|au|jusqu'?a)\s*(\d{1,2}\s*(?:h|:)?\s*\d{0,2})/g;let m,pl=[];
+ while((m=re.exec(t))){const a=tm(m[1].replace(/\s/g,'')),b=tm(m[2].replace(/\s/g,''));if(a&&b)pl.push({type:'dispo',de:a,a:b==='24:00'?'23:59':b})}
+ const reste=t.replace(re,'').replace(/\bet\b|,|;|\/|\+|\s|h/g,'');
+ return{pl,ok:pl.length>0&&!reste}}
+const KO={};
+function depuisReponses(){KO.x={};const s={effet:'2027-02-01',obs:'',rep:{},days:{}};
+ for(const[k,,j]of JOURS){const r=parseJour(R[j]);if(!r.ok&&String(R[j]||'').trim())KO.x[k]=1;
+  let sem='toutes',pl=r.pl;
+  if(k=='sam'||k=='dim'){
+   if(R.we==='non')pl=[{type:'indispo',all:true}];
+   else if(R.we==='oui'&&R.we_freq==='un_sur_deux'&&R.we_parite){sem=R.we_parite;if(!pl.length)pl=[{type:'dispo',all:true}];
+     pl=[...pl,{type:'indispo',all:true,sem:R.we_parite=='paire'?'impaire':'paire'}]}}
+  s.days[k]=pl.length?pl.map(p=>P(p.type,p.sem||sem,p.de||'',p.a||'',!!p.all)):[P('dispo','toutes','','')]}
+ if(R.organisation)s.obs='';return s}
+
+let st;
+function applyRep(s,k){const r=s.rep?.[k];if(!r)return;if(r=='toutes'){s.days[k]=[];return}const o=r=='paire'?'impaire':'paire';s.days[k]=s.days[k].filter(p=>p.sem!=r).map(p=>p.sem=='toutes'?{...p,sem:o}:p)}
+const fix=s=>{s.rep=s.rep||{};for(const[k]of JOURS){s.days[k]=(s.days[k]||[]).map(p=>({...p,id:uid++}))}return s};
+
+/* ---- enregistrement automatique dans Aid'Aux Dossiers ---- */
+let tSave;
+const save=(plages)=>fetch('/api/dispos/plages/'+D.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plages})})
+ .then(r=>{if(!r.ok)throw 0;$('msg').textContent='Enregistré ✓'}).catch(()=>{$('msg').textContent='⚠️ Non enregistré (connexion ?)'});
+const snap=()=>{clearTimeout(tSave);$('msg').textContent='…';tSave=setTimeout(()=>save(st),700)};
+
+/* en-tête */
+$('titre').textContent=D.nom;
+$('sous').textContent=(D.agence?'Agence '+D.agence+' · ':'')+(D.repondu_le?'a répondu le '+D.repondu_le.slice(0,10).split('-').reverse().join('/'):'pas encore répondu')+(D.plages_le?' · plages modifiées le '+D.plages_le.slice(0,10).split('-').reverse().join('/'):'');
+const isoWeek=dt=>{const d=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate());const j=(d.getDay()+6)%7;d.setDate(d.getDate()-j+3);const f=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-f)/864e5-3+((f.getDay()+6)%7))/7)};
+const w=isoWeek(new Date());$('parite').textContent=`Cette semaine : S${w}, semaine ${w%2?'impaire':'paire'}`;
+const weTxt=R.we==='non'?'Ne souhaite pas travailler le week-end':R.we==='oui'?(R.we_freq==='tous'?'Tous les week-ends':R.we_freq==='un_sur_deux'?'Un week-end sur deux'+(R.we_parite?' (semaines '+(R.we_parite=='paire'?'paires':'impaires')+')':''):'Oui'):'—';
+const drawRep=()=>{$('reponses').innerHTML='<b>Réponses du salarié</b><table>'+JOURS.map(([k,n,j])=>`<tr><td>${n}</td><td${KO.x[k]?' class="ko" title="Non reconnu : à saisir à la main"':''}>${esc(R[j]||'—')}${KO.x[k]?' ⚠️ à saisir à la main':''}</td></tr>`).join('')
+ +`<tr><td>Week-ends</td><td>${esc(weTxt)}</td></tr><tr><td>Jours fériés</td><td>${esc(R.feries||'—')}</td></tr><tr><td>Identiques chaque semaine</td><td>${R.identiques==='oui'?'Oui':R.identiques==='non'?'Non':'—'}</td></tr>`
+ +(R.organisation?`<tr><td>Organisation</td><td class="ko">${esc(R.organisation)}</td></tr>`:'')+'</table>'};
+
+const ids=['effet','obs'];
+const fillId=()=>ids.forEach(i=>$(i).value=st[i]||'');
+ids.forEach(i=>$(i).addEventListener('input',e=>{st[i]=e.target.value;out();snap()}));
+
+const plageHTML=(k,p)=>`<div class="plage ${p.type}${p.all?' all':''}" data-k="${k}" data-id="${p.id}">
+<select data-f="type" aria-label="Type"><option value="dispo"${p.type=='dispo'?' selected':''}>Disponible</option><option value="indispo"${p.type=='indispo'?' selected':''}>Indisponible</option></select>
+<select data-f="sem" aria-label="Semaines">${[['toutes','Toutes'],['paire','Paires'],['impaire','Impaires']].map(([v,t])=>`<option value="${v}"${p.sem==v?' selected':''}${st.rep[k]&&v!=(st.rep[k]=='paire'?'impaire':'paire')?' disabled':''}>${t}</option>`).join('')}</select>
+<button class="x" data-act="del" aria-label="Supprimer la plage">×</button>
+<div class="h"><input type="time" data-f="de" value="${esc(p.de)}" aria-label="Début"><span>à</span><input type="time" data-f="a" value="${esc(p.a)}" aria-label="Fin"></div>
+<label class="jt"><input type="checkbox" data-f="all"${p.all?' checked':''}> Journée entière</label></div>`;
+
+const REPO=[['','Non'],['toutes','Toutes les semaines'],['paire','Semaines paires'],['impaire','Semaines impaires']];
+const draw=()=>{$('grid').innerHTML=JOURS.map(([k,n,j],i)=>{const r=st.rep[k]||'',l=st.days[k],o=r=='paire'?'impaire':'paire';if(r!='toutes'&&!l.length)l.push(P('dispo',r?o:'toutes','',''));const nb=l.filter(p=>!vide(p)).length;return `<div class="jour${i>4?' we':''}${r?' rep2':''}"><h3>${n}<small>${nb>1&&r!='toutes'?nb+' plages':''}</small></h3>
+<p class="src${KO.x[k]?' ko':''}">Réponse : <b>${esc(R[j]||'—')}</b>${KO.x[k]?' (non reconnue, à saisir)':''}</p>
+<label class="rp">Repos hebdomadaire<select data-rep="${k}">${REPO.map(([v,t])=>`<option value="${v}"${r==v?' selected':''}>${t}</option>`).join('')}</select></label>
+${r=='toutes'?'<p class="vide">Jour de repos : aucune plage ne peut être saisie.</p>':(r?`<p class="vide">Repos en semaine ${r} : plages possibles uniquement en semaine ${o}.</p>`:'')+l.map(p=>plageHTML(k,p)).join('')+`<button class="add" data-act="add" data-k="${k}">+ Ajouter une plage</button>`}</div>`}).join('');out()};
+
+const find=el=>{const r=el.closest('.plage');if(!r)return[];const l=st.days[r.dataset.k];return[l.find(p=>p.id==r.dataset.id),r,l]};
+$('grid').addEventListener('change',e=>{const rk=e.target.dataset.rep;if(rk){if(e.target.value)st.rep[rk]=e.target.value;else delete st.rep[rk];applyRep(st,rk);draw();snap();return}const f=e.target.dataset.f;if(!f)return;const[p,r]=find(e.target);if(!p)return;
+p[f]=f=='all'?e.target.checked:e.target.value;
+if(f=='type')r.className=`plage ${p.type}${p.all?' all':''}`;if(f=='all')r.classList.toggle('all',p.all);out();snap()});
+$('grid').addEventListener('input',e=>{const f=e.target.dataset.f;if(f!='de'&&f!='a')return;const[p]=find(e.target);if(p){p[f]=e.target.value;out();snap()}});
+$('grid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.act=='add'){const l=st.days[b.dataset.k];const last=l[l.length-1];l.push(P('dispo',last?.sem||'toutes',last?.a||'08:00',''));draw();snap();
+const n=$('grid').querySelector(`.plage[data-id="${l[l.length-1].id}"] input[data-f=a]`);n?.focus()}
+if(b.dataset.act=='del'){const[p,,l]=find(b);l.splice(l.indexOf(p),1);draw();snap()}});
+
+const recop=ks=>{for(const k of ks){st.days[k]=st.days.lun.map(p=>({...p,id:uid++}));applyRep(st,k)}draw();snap()};
+$('copLun').addEventListener('click',()=>recop(['mar','mer','jeu','ven']));
+$('copTout').addEventListener('click',()=>recop(['mar','mer','jeu','ven','sam','dim']));
+$('reset').addEventListener('click',()=>{if(!confirm('Effacer vos modifications (repos, corrections) et repartir des réponses du salarié ?'))return;st=depuisReponses();fillId();draw();clearTimeout(tSave);save(null)});
+
+/* calculs */
+const min=t=>{if(!t)return null;const[a,b]=t.split(':').map(Number);return a*60+b};
+const hm=t=>t?t.replace(':','h'):'';
+const pour=(l,sem)=>l.filter(p=>!vide(p)&&(p.sem=='toutes'||p.sem==sem)).sort((x,y)=>(x.all?-1:min(x.de)??0)-(y.all?-1:min(y.de)??0));
+
+const out=()=>{
+const alt=JOURS.some(([k])=>st.days[k].some(p=>!vide(p)&&p.sem!='toutes')||(st.rep[k]&&st.rep[k]!='toutes'));
+const wkRep=['lun','mar','mer','jeu','ven'].some(k=>st.rep[k]);
+const asIndispo=k=>wkRep&&(k=='sam'||k=='dim');
+const REP='<div style="margin:3px 0;padding:5px 8px;background:#e6e8f2;border-left:4px solid #273480;color:#273480"><strong>Repos hebdomadaire</strong></div>';
+const cols=alt?[['paire','Semaine paire'],['impaire','Semaine impaire']]:[['toutes','Toutes les semaines']];
+const al=[];
+for(const k in KO.x)al.push(`${JOURS.find(j=>j[0]==k)[1]} : la réponse du salarié n'a pas pu être lue, saisissez les plages à la main.`);
+if(!Object.keys(st.rep).length)al.push('Aucun jour de repos hebdomadaire choisi.');
+for(const[k,n]of JOURS){const l=st.days[k];
+for(const p of l){if(!p.all&&!vide(p)){const a=min(p.de),b=min(p.a);if(a==null||b==null)al.push(`${n} : une plage n'a pas d'heure de début ou de fin.`);else if(b<=a)al.push(`${n} : la plage ${hm(p.de)} à ${hm(p.a)} finit avant de commencer.`)}}
+for(const[c,cn]of cols){const v=pour(l,c);
+for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){const x=v[i],y=v[j];const ov=x.all||y.all||(min(x.de)<min(y.a)&&min(y.de)<min(x.a));
+if(ov&&(x.all||y.all||min(x.de)!=null&&min(y.de)!=null))al.push(`${n}${alt?' ('+cn.toLowerCase()+')':''} : deux plages se chevauchent${x.type!=y.type?' (disponible et indisponible en même temps)':''}.`)}}}
+$('alertes').innerHTML=[...new Set(al)].map(t=>`<p>${esc(t)}</p>`).join('');
+
+const td='border:1px solid #b8c2dc;padding:8px 10px;vertical-align:top;text-align:left';
+const th=td+';background:#273480;color:#ffffff;font-weight:bold;font-size:10.5pt';
+const tj=(we)=>td+`;background:${we?'#dde0ef':'#eef0f7'};color:#273480;font-weight:bold;white-space:nowrap`;
+const C={dispo:['#e0f5f5','#00a8a9','#005c5d','Disponible'],indispo:['#fde9e3','#e94b26','#8f2a12','Indisponible']};
+const cell=v=>v.length?v.map(p=>{const[bg,bd,fg,lb]=C[p.type];return `<div style="margin:3px 0;padding:5px 8px;background:${bg};border-left:4px solid ${bd};color:${fg}"><strong>${p.all?'Toute la journée':`${esc(hm(p.de))} – ${esc(hm(p.a))}`}</strong>&nbsp;&nbsp;${lb}</div>`}).join(''):'<span style="color:#7a8299;font-style:italic">Aucune plage indiquée</span>';
+const IND=cell([{type:'indispo',all:true}]);
+const cellFor=(k,c)=>{if(st.rep[k]=='toutes'||st.rep[k]==c)return asIndispo(k)?IND:REP;const v=pour(st.days[k],c);if(!v.length&&(k=='sam'||k=='dim')&&st.days[k].some(p=>!vide(p)))return IND;return cell(v)};
+let html=`<table style="border-collapse:collapse;width:100%;font-family:Arial,Helvetica,sans-serif;font-size:10pt;color:#000">
+<thead><tr><th style="${th};width:18%">Jour</th>${cols.map(([,cn])=>`<th style="${th}">${cn}</th>`).join('')}</tr></thead>
+<tbody>
+${JOURS.map(([k,n],i)=>`<tr><th style="${tj(i>4)}">${n}</th>${cols.map(([c])=>`<td style="${td}">${cellFor(k,c)}</td>`).join('')}</tr>`).join('\n')}
+</tbody>
+</table>
+<p style="font-family:Arial,Helvetica,sans-serif;font-size:9pt;margin:8px 0 0"><span style="background:#e0f5f5;border-left:4px solid #00a8a9;color:#005c5d;padding:2px 8px">Disponible</span>&nbsp;&nbsp;<span style="background:#fde9e3;border-left:4px solid #e94b26;color:#8f2a12;padding:2px 8px">Indisponible</span>&nbsp;&nbsp;<span style="background:#e6e8f2;border-left:4px solid #273480;color:#273480;padding:2px 8px">Repos hebdomadaire</span></p>`;
+if(alt)html+=`\n<p style="font-family:Arial,Helvetica,sans-serif;font-size:9pt;margin:6px 0 0">Les semaines paires et impaires s'entendent selon la numérotation des semaines du calendrier (norme ISO 8601).</p>`;
+const by=v=>JOURS.filter(([k])=>st.rep[k]==v&&!asIndispo(k)).map(([,n])=>n.toLowerCase()).join(' et ');
+const jr=[by('toutes'),by('paire')&&by('paire')+' en semaine paire',by('impaire')&&by('impaire')+' en semaine impaire'].filter(Boolean).join(', ')||'[jour à compléter]';
+html+=`\n<p style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;margin:24px 0 0">Jour habituel de repos hebdomadaire : <strong>${esc(jr)}</strong>.<br>Ce jour pourra être modifié dans le respect des dispositions légales et conventionnelles applicables. Toute modification durable du jour habituel de repos fera l'objet d'un avenant au contrat de travail.${(st.obs||'').trim()?'<br>'+esc(st.obs).replace(/\n/g,'<br>'):''}</p>`;
+$('apercu').innerHTML=html;$('code').value=html};
+
+/* copie */
+const msg=(t)=>{$('cpMsg').textContent=t;setTimeout(()=>$('cpMsg').textContent='',4000)};
+$('cpCode').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('code').value);msg('Code HTML copié.')}catch{$('code').closest('details').open=true;$('code').select();msg('Le code est sélectionné : faites Ctrl+C.')}});
+$('cpTab').addEventListener('click',async()=>{const html=$('code').value;
+try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([$('apercu').innerText],{type:'text/plain'})})]);msg('Tableau copié : collez-le dans Ximi (Ctrl+V).')}
+catch{const r=document.createRange();r.selectNodeContents($('apercu'));const s=getSelection();s.removeAllRanges();s.addRange(r);let ok=false;try{ok=document.execCommand('copy')}catch{}msg(ok?'Tableau copié.':'Le tableau est sélectionné : faites Ctrl+C.')}});
+
+/* démarrage : plages déjà enregistrées, sinon réponses du salarié */
+const base=depuisReponses();
+st=D.plages&&D.plages.days?fix(D.plages):base;
+if(D.plages)$('msg').textContent='Plages enregistrées reprises.';
+drawRep();fillId();draw();
+if(/integre=1/.test(location.search)){document.querySelector('header').style.display='none';$('reponses').style.display='none'}
+}
+</script>
+{% endraw %}
+</body>
+</html>
