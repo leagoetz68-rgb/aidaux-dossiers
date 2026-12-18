@@ -213,7 +213,19 @@ const td='border:1px solid #b8c2dc;padding:8px 10px;vertical-align:top;text-alig
 const th=td+';background:#273480;color:#ffffff;font-weight:bold;font-size:10.5pt';
 const tj=(we)=>td+`;background:${we?'#dde0ef':'#eef0f7'};color:#273480;font-weight:bold;white-space:nowrap`;
 const C={dispo:['#e0f5f5','#00a8a9','#005c5d','Disponible'],indispo:['#fde9e3','#e94b26','#8f2a12','Indisponible']};
-const cell=v=>v.length?v.map(p=>{const[bg,bd,fg,lb]=C[p.type];return `<div style="margin:3px 0;padding:5px 8px;background:${bg};border-left:4px solid ${bd};color:${fg}"><strong>${p.all?'Toute la journée':`${esc(hm(p.de))} – ${esc(hm(p.a))}`}</strong>&nbsp;&nbsp;${lb}</div>`}).join(''):'<span style="color:#7a8299;font-style:italic">Aucune plage indiquée</span>';
+/* complète la journée : tout ce qui n'est pas une plage disponible devient indisponible (en rouge) */
+const comp=v=>{if(v.some(p=>p.all))return v;const d=v.filter(p=>p.type=='dispo'&&min(p.de)!=null&&min(p.a)>min(p.de)).map(p=>[min(p.de),min(p.a)]).sort((x,y)=>x[0]-y[0]);
+ if(!d.length)return v.length?v:[{type:'indispo',all:true}];
+ const m=[];for(const[a,b]of d){const l=m[m.length-1];if(l&&a<=l[1])l[1]=Math.max(l[1],b);else m.push([a,b])}
+ const f=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+ const out=m.map(([a,b])=>({type:'dispo',de:f(a),a:f(b)}));
+ if(m[0][0]>0)out.unshift({type:'indispo',avant:f(m[0][0])});
+ for(let i=1;i<m.length;i++)out.splice(2*i-(m[0][0]>0?0:1),0,{type:'indispo',de:f(m[i-1][1]),a:f(m[i][0])});
+ const z=m[m.length-1][1];if(z<1439)out.push({type:'indispo',apres:f(z)});return out};
+const lib=p=>p.all?'Toute la journée':p.avant?'Avant '+hm(p.avant):p.apres?'Après '+hm(p.apres):`${hm(p.de)} – ${hm(p.a)}`;
+const cell=v=>(v=comp(v)).map(p=>{const[bg,bd,fg,lb]=C[p.type];
+ if(p.type=='indispo')return `<div style="margin:1px 0;padding:1px 8px;background:#fdf3f0;border-left:2px solid ${bd};color:${fg};font-size:8.5pt;font-style:italic">${esc(lib(p))}&nbsp;&nbsp;${lb}</div>`;
+ return `<div style="margin:3px 0;padding:6px 8px;background:${bg};border-left:4px solid ${bd};color:${fg}"><strong>${esc(lib(p))}</strong>&nbsp;&nbsp;${lb}</div>`}).join('');
 const IND=cell([{type:'indispo',all:true}]);
 const cellFor=(k,c)=>{if(st.rep[k]=='toutes'||st.rep[k]==c)return asIndispo(k)?IND:REP;const v=pour(st.days[k],c);if(!v.length&&(k=='sam'||k=='dim')&&st.days[k].some(p=>!vide(p)))return IND;return cell(v)};
 let html=`<table style="border-collapse:collapse;width:100%;font-family:Arial,Helvetica,sans-serif;font-size:10pt;color:#000">
@@ -222,7 +234,7 @@ let html=`<table style="border-collapse:collapse;width:100%;font-family:Arial,He
 ${JOURS.map(([k,n],i)=>`<tr><th style="${tj(i>4)}">${n}</th>${cols.map(([c])=>`<td style="${td}">${cellFor(k,c)}</td>`).join('')}</tr>`).join('\n')}
 </tbody>
 </table>
-<p style="font-family:Arial,Helvetica,sans-serif;font-size:9pt;margin:8px 0 0"><span style="background:#e0f5f5;border-left:4px solid #00a8a9;color:#005c5d;padding:2px 8px">Disponible</span>&nbsp;&nbsp;<span style="background:#fde9e3;border-left:4px solid #e94b26;color:#8f2a12;padding:2px 8px">Indisponible</span>&nbsp;&nbsp;<span style="background:#e6e8f2;border-left:4px solid #273480;color:#273480;padding:2px 8px">Repos hebdomadaire</span></p>`;
+<p style="font-family:Arial,Helvetica,sans-serif;font-size:9pt;margin:8px 0 0"><span style="background:#e0f5f5;border-left:4px solid #00a8a9;color:#005c5d;padding:2px 8px">Disponible</span>&nbsp;&nbsp;<span style="background:#fdf3f0;border-left:2px solid #e94b26;color:#8f2a12;padding:1px 8px;font-style:italic">Indisponible</span>&nbsp;&nbsp;<span style="background:#e6e8f2;border-left:4px solid #273480;color:#273480;padding:2px 8px">Repos hebdomadaire</span></p>`;
 if(alt)html+=`\n<p style="font-family:Arial,Helvetica,sans-serif;font-size:9pt;margin:6px 0 0">Les semaines paires et impaires s'entendent selon la numérotation des semaines du calendrier (norme ISO 8601).</p>`;
 const by=v=>JOURS.filter(([k])=>st.rep[k]==v&&!asIndispo(k)).map(([,n])=>n.toLowerCase()).join(' et ');
 const jr=[by('toutes'),by('paire')&&by('paire')+' en semaine paire',by('impaire')&&by('impaire')+' en semaine impaire'].filter(Boolean).join(', ')||'[jour à compléter]';
@@ -232,9 +244,13 @@ $('apercu').innerHTML=html;$('code').value=html};
 /* copie */
 const msg=(t)=>{$('cpMsg').textContent=t;setTimeout(()=>$('cpMsg').textContent='',4000)};
 $('cpCode').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('code').value);msg('Code HTML copié.')}catch{$('code').closest('details').open=true;$('code').select();msg('Le code est sélectionné : faites Ctrl+C.')}});
-$('cpTab').addEventListener('click',async()=>{const html=$('code').value;
-try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([$('apercu').innerText],{type:'text/plain'})})]);msg('Tableau copié : collez-le dans Ximi (Ctrl+V).')}
-catch{const r=document.createRange();r.selectNodeContents($('apercu'));const s=getSelection();s.removeAllRanges();s.addRange(r);let ok=false;try{ok=document.execCommand('copy')}catch{}msg(ok?'Tableau copié.':'Le tableau est sélectionné : faites Ctrl+C.')}});
+$('cpTab').addEventListener('click',async()=>{
+/* copie comme un Ctrl+C sur le tableau affiché : c'est ce que Ximi colle avec ses couleurs */
+const r=document.createRange();r.selectNodeContents($('apercu'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);let ok=false;try{ok=document.execCommand('copy')}catch{}sel.removeAllRanges();
+if(ok){msg('Tableau copié : collez-le dans Ximi (Ctrl+V).');return}
+const html=$('code').value;
+try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob(['<html><body><!--StartFragment-->'+html+'<!--EndFragment--></body></html>'],{type:'text/html'}),'text/plain':new Blob([$('apercu').innerText],{type:'text/plain'})})]);msg('Tableau copié : collez-le dans Ximi (Ctrl+V).')}
+catch{r.selectNodeContents($('apercu'));sel.addRange(r);msg('Le tableau est sélectionné : faites Ctrl+C.')}});
 
 /* démarrage : plages déjà enregistrées, sinon réponses du salarié */
 const base=depuisReponses();
