@@ -241,7 +241,6 @@ const base=depuisReponses();
 st=D.plages&&D.plages.days?fix(D.plages):base;
 if(D.plages)$('msg').textContent='Plages enregistrées reprises.';
 drawRep();fillId();draw();
-if(/integre=1/.test(location.search)){document.querySelector('header').style.display='none';$('reponses').style.display='none'}
 }
 </script>
 {% endraw %}
