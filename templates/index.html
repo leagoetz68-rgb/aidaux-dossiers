@@ -2170,7 +2170,7 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
         <tr><td>Identiques chaque semaine</td><td>${r.identiques==="oui"?"Oui":"Non"}</td></tr>
         ${r.organisation?`<tr><td>Organisation</td><td>${esc(r.organisation)}</td></tr>`:""}
         <tr><td>Validation</td><td>${r.certifie?"✅ Certifié par le salarié":""}</td></tr>
-        <tr><td>Signature</td><td>${r.signature?`<img src="${esc(r.signature)}" alt="Signature" style="max-width:260px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block"><small>Signé le ${esc(r.signe_le||"")}</small>`:r.papier?`Signé sur papier le ${esc(r.signe_le||"")}`:"—"}</td></tr></table></div>`:""}</div>`}).join("")
+        <tr><td>Signature</td><td>${r.signature?`<img src="${esc(r.signature)}" alt="Signature" style="max-width:260px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block"><small>Signé le ${esc(r.signe_le||"")}</small>`:r.papier?`Signé sur papier le ${esc(r.signe_le||"")}`:"—"}</td></tr></table><iframe src="/dispos/plages/${x.id}?integre=1" title="Plages de disponibilité" allow="clipboard-write" style="width:100%;height:80vh;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#fff"></iframe></div>`:""}</div>`}).join("")
       :`<div class="empty small">Aucun salarié ne correspond.</div>`}</div>
     <div class="dsp-pied"><span class="mail-info" style="flex:1;min-width:220px">Mails envoyés de la part de Magalie Fux, copie cachée à Léa · Magalie et Marie reçoivent un mail à chaque réponse · pas de relance automatique</span>
       ${(()=>{const o=DSP_OPEN&&all.find(z=>z.id===DSP_OPEN&&z.reponse);
