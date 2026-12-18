@@ -197,7 +197,7 @@ const out=()=>{
 const alt=JOURS.some(([k])=>st.days[k].some(p=>!vide(p)&&p.sem!='toutes')||(st.rep[k]&&st.rep[k]!='toutes'));
 const wkRep=['lun','mar','mer','jeu','ven'].some(k=>st.rep[k]);
 const asIndispo=k=>wkRep&&(k=='sam'||k=='dim');
-const REP='<div style="margin:3px 0;padding:5px 8px;background:#e6e8f2;border-left:4px solid #273480;color:#273480"><strong>Repos hebdomadaire</strong></div>';
+const REP='<div style="margin:1px 0;padding:2px 6px;background:#e6e8f2;border-left:3px solid #273480;color:#273480"><strong>Repos hebdomadaire</strong></div>';
 const cols=alt?[['paire','Semaine paire'],['impaire','Semaine impaire']]:[['toutes','Toutes les semaines']];
 const al=[];
 for(const k in KO.x)al.push(`${JOURS.find(j=>j[0]==k)[1]} : la réponse du salarié n'a pas pu être lue, saisissez les plages à la main.`);
@@ -209,8 +209,8 @@ for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){const x=v[i],y=v[j];con
 if(ov&&(x.all||y.all||min(x.de)!=null&&min(y.de)!=null))al.push(`${n}${alt?' ('+cn.toLowerCase()+')':''} : deux plages se chevauchent${x.type!=y.type?' (disponible et indisponible en même temps)':''}.`)}}}
 $('alertes').innerHTML=[...new Set(al)].map(t=>`<p>${esc(t)}</p>`).join('');
 
-const td='border:1px solid #b8c2dc;padding:8px 10px;vertical-align:top;text-align:left';
-const th=td+';background:#273480;color:#ffffff;font-weight:bold;font-size:10.5pt';
+const td='border:1px solid #b8c2dc;padding:3px 5px;vertical-align:top;text-align:left';
+const th=td+';background:#273480;color:#ffffff;font-weight:bold;font-size:8.5pt';
 const tj=(we)=>td+`;background:${we?'#dde0ef':'#eef0f7'};color:#273480;font-weight:bold;white-space:nowrap`;
 const C={dispo:['#e0f5f5','#00a8a9','#005c5d','Disponible'],indispo:['#fde9e3','#e94b26','#8f2a12','Indisponible']};
 /* complète la journée : tout ce qui n'est pas une plage disponible devient indisponible (en rouge) */
@@ -224,17 +224,17 @@ const comp=v=>{if(v.some(p=>p.all))return v;const d=v.filter(p=>p.type=='dispo'&
  const z=m[m.length-1][1];if(z<1439)out.push({type:'indispo',apres:f(z)});return out};
 const lib=p=>p.all?'Toute la journée':p.avant?'Avant '+hm(p.avant):p.apres?'Après '+hm(p.apres):`${hm(p.de)} – ${hm(p.a)}`;
 const cell=v=>(v=comp(v)).map(p=>{const[bg,bd,fg,lb]=C[p.type];
- if(p.type=='indispo')return `<div style="margin:1px 0;padding:1px 8px;background:#fdf3f0;border-left:2px solid ${bd};color:${fg};font-size:8.5pt;font-style:italic">${esc(lib(p))}&nbsp;&nbsp;${lb}</div>`;
- return `<div style="margin:3px 0;padding:6px 8px;background:${bg};border-left:4px solid ${bd};color:${fg}"><strong>${esc(lib(p))}</strong>&nbsp;&nbsp;${lb}</div>`}).join('');
+ if(p.type=='indispo')return `<div style="margin:0;padding:0 6px;background:#fdf3f0;border-left:2px solid ${bd};color:${fg};font-size:6.5pt;font-style:italic">${esc(lib(p))}&nbsp;&nbsp;${lb}</div>`;
+ return `<div style="margin:1px 0;padding:1px 6px;background:${bg};border-left:3px solid ${bd};color:${fg}"><strong>${esc(lib(p))}</strong>&nbsp;&nbsp;${lb}</div>`}).join('');
 const IND=cell([{type:'indispo',all:true}]);
 const cellFor=(k,c)=>{if(st.rep[k]=='toutes'||st.rep[k]==c)return asIndispo(k)?IND:REP;const v=pour(st.days[k],c);if(!v.length&&(k=='sam'||k=='dim')&&st.days[k].some(p=>!vide(p)))return IND;return cell(v)};
-let html=`<table style="border-collapse:collapse;width:100%;font-family:Arial,Helvetica,sans-serif;font-size:10pt;color:#000">
-<thead><tr><th style="${th};width:18%">Jour</th>${cols.map(([,cn])=>`<th style="${th}">${cn}</th>`).join('')}</tr></thead>
+let html=`<table style="border-collapse:collapse;width:100%;table-layout:fixed;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;line-height:1.15;color:#000">
+<thead><tr><th style="${th};width:14%">Jour</th>${cols.map(([,cn])=>`<th style="${th}">${cn}</th>`).join('')}</tr></thead>
 <tbody>
 ${JOURS.map(([k,n],i)=>`<tr><th style="${tj(i>4)}">${n}</th>${cols.map(([c])=>`<td style="${td}">${cellFor(k,c)}</td>`).join('')}</tr>`).join('\n')}
 </tbody>
 </table>
-<table style="width:100%;border-collapse:collapse;margin:8px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:9pt"><tr><td style="padding:0;vertical-align:middle;white-space:nowrap"><span style="background:#e0f5f5;border-left:4px solid #00a8a9;color:#005c5d;padding:2px 8px">Disponible</span>&nbsp;&nbsp;<span style="background:#fdf3f0;border-left:2px solid #e94b26;color:#8f2a12;padding:1px 8px;font-style:italic">Indisponible</span>&nbsp;&nbsp;<span style="background:#e6e8f2;border-left:4px solid #273480;color:#273480;padding:2px 8px">Repos hebdomadaire</span></td>${alt?`<td style="padding:0 0 0 16px;vertical-align:middle;text-align:right;font-style:italic;font-weight:bold">Les semaines paires et impaires s'entendent selon la numérotation des semaines du calendrier (norme ISO 8601).</td>`:''}</tr></table>`;
+<table style="width:100%;border-collapse:collapse;margin:4px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:7pt"><tr><td style="padding:0;vertical-align:middle;white-space:nowrap;width:1%"><span style="background:#e0f5f5;border-left:3px solid #00a8a9;color:#005c5d;padding:1px 5px">Disponible</span>&nbsp;&nbsp;<span style="background:#fdf3f0;border-left:2px solid #e94b26;color:#8f2a12;padding:1px 5px;font-style:italic">Indisponible</span>&nbsp;&nbsp;<span style="background:#e6e8f2;border-left:3px solid #273480;color:#273480;padding:1px 5px">Repos hebdomadaire</span></td>${alt?`<td style="padding:0 0 0 10px;vertical-align:middle;text-align:right;font-style:italic;font-weight:bold;font-size:6.5pt">Les semaines paires et impaires s'entendent selon la numérotation des semaines du calendrier (norme ISO 8601).</td>`:''}</tr></table>`;
 if((st.obs||'').trim())html+=`\n<p style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;margin:24px 0 0">${esc(st.obs).replace(/\n/g,'<br>')}</p>`;
 $('apercu').innerHTML=html;$('code').value=html};
 
