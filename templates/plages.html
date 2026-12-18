@@ -235,7 +235,6 @@ ${JOURS.map(([k,n],i)=>`<tr><th style="${tj(i>4)}">${n}</th>${cols.map(([c])=>`<
 </tbody>
 </table>
 <p style="font-family:Arial,Helvetica,sans-serif;font-size:9pt;margin:8px 0 0"><span style="background:#e0f5f5;border-left:4px solid #00a8a9;color:#005c5d;padding:2px 8px">Disponible</span>&nbsp;&nbsp;<span style="background:#fdf3f0;border-left:2px solid #e94b26;color:#8f2a12;padding:1px 8px;font-style:italic">Indisponible</span>&nbsp;&nbsp;<span style="background:#e6e8f2;border-left:4px solid #273480;color:#273480;padding:2px 8px">Repos hebdomadaire</span></p>`;
-if(alt)html+=`\n<p style="font-family:Arial,Helvetica,sans-serif;font-size:9pt;margin:6px 0 0">Les semaines paires et impaires s'entendent selon la numérotation des semaines du calendrier (norme ISO 8601).</p>`;
 if((st.obs||'').trim())html+=`\n<p style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;margin:24px 0 0">${esc(st.obs).replace(/\n/g,'<br>')}</p>`;
 $('apercu').innerHTML=html;$('code').value=html};
 
