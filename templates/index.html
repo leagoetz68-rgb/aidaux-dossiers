@@ -2170,7 +2170,7 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
         <tr><td>Identiques chaque semaine</td><td>${r.identiques==="oui"?"Oui":"Non"}</td></tr>
         ${r.organisation?`<tr><td>Organisation</td><td>${esc(r.organisation)}</td></tr>`:""}
         <tr><td>Validation</td><td>${r.certifie?"✅ Certifié par le salarié":""}</td></tr>
-        <tr><td>Signature</td><td>${r.signature?`<img src="${esc(r.signature)}" alt="Signature" style="max-width:260px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block"><small>Signé le ${esc(r.signe_le||"")}</small>`:r.papier?`Signé sur papier le ${esc(r.signe_le||"")}`:"—"}</td></tr></table><iframe src="/dispos/plages/${x.id}?integre=1" title="Plages de disponibilité" allow="clipboard-write" style="width:100%;height:80vh;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#fff"></iframe></div>`:""}</div>`}).join("")
+        <tr><td>Signature</td><td>${r.signature?`<img src="${esc(r.signature)}" alt="Signature" style="max-width:260px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block"><small>Signé le ${esc(r.signe_le||"")}</small>`:r.papier?`Signé sur papier le ${esc(r.signe_le||"")}`:"—"}</td></tr></table></div>`:""}</div>`}).join("")
       :`<div class="empty small">Aucun salarié ne correspond.</div>`}</div>
     <div class="dsp-pied"><span class="mail-info" style="flex:1;min-width:220px">Mails envoyés de la part de Magalie Fux, copie cachée à Léa · Magalie et Marie reçoivent un mail à chaque réponse · pas de relance automatique</span>
       ${(()=>{const o=DSP_OPEN&&all.find(z=>z.id===DSP_OPEN&&z.reponse);
@@ -2189,6 +2189,16 @@ async function dspEnvoyer(ids){if(!ids.length){toast("Sélectionnez au moins un 
     if(j.erreurs.length)alert("Non envoyés :\n"+j.erreurs.join("\n"));
     await chargerDispos();dessinerDispos();load()}
   catch(e){if(e.message!=="login")toast(e.message);dessinerDispos()}}
+// Fiche d'un salarié à part, en plein écran : réponses + plages pré-remplies + tableau à copier pour Ximi
+function dspPlages(id){const x=DISPOS&&DISPOS.lignes.find(z=>z.id===id);let o=document.getElementById("dspFiche");
+  if(!o){o=document.createElement("div");o.id="dspFiche";o.style.cssText="position:fixed;inset:0;z-index:10000;background:#fff;display:flex;flex-direction:column";document.body.appendChild(o)}
+  o.hidden=false;o.style.display="flex";
+  o.innerHTML=`<div style="display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid #d4d8ea;background:#f3f4fa">
+    <button class="btn light" id="dspFicheX">← Retour à la liste</button><b style="flex:1">${esc(x?x.nom:"")}</b>
+    <a class="btn light" href="/api/dispos/export.pdf?sid=${id}">PDF de la réponse</a></div>
+    <iframe src="/dispos/plages/${id}" title="Plages de disponibilité" allow="clipboard-write" style="flex:1;width:100%;border:0"></iframe>`;
+  document.body.style.overflow="hidden";
+  document.getElementById("dspFicheX").onclick=()=>{o.hidden=true;o.style.display="none";o.innerHTML="";document.body.style.overflow=""}}
 async function dspLien(id){const j=await api("/api/dispos/lien/"+id,{method:"POST"});return j.lien}
 document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.target.closest("#dispoBtn,#dispoCard,[data-dspf],[data-dspvoir],[data-dsplien],[data-dspcopie],[data-dspenv],[data-dspbloc],#dspGo,#dspPrint,[data-dspsel],[data-dsptous]");if(!t)return;
   if(t.id==="dispoBtn"||t.id==="dispoCard"){DSP_SEL=new Set();DSP_OPEN=null;ouvrirDispos();return}
@@ -2197,7 +2207,8 @@ document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.targe
   if(t.id==="dspPrint"){if(DSP_SEL.size)window.open("/api/dispos/vierge.pdf?ids="+[...DSP_SEL].join(","),"_blank");else toast("Sélectionnez au moins un salarié");return}
   if(t.dataset.dsptous){DSP_VIS.filter(x=>x.email).forEach(x=>t.dataset.dsptous==="1"?DSP_SEL.add(x.id):DSP_SEL.delete(x.id));dessinerDispos();return}
   if(t.dataset.dspf){DSP_F=t.dataset.dspf;dessinerDispos();return}
-  if(t.dataset.dspvoir){const i=+t.dataset.dspvoir;DSP_OPEN=DSP_OPEN===i?null:i;dessinerDispos();if(DSP_OPEN){const el=document.getElementById("dspli-"+i);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})}return}
+  if(t.dataset.dspvoir){dspPlages(+t.dataset.dspvoir);return}
+  if(t.dataset.dspvoirold){const i=+t.dataset.dspvoir;DSP_OPEN=DSP_OPEN===i?null:i;dessinerDispos();if(DSP_OPEN){const el=document.getElementById("dspli-"+i);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})}return}
   if(t.id==="dspGo"){dspEnvoyer([...DSP_SEL]);return}
   if(t.dataset.dspenv){dspEnvoyer([+t.dataset.dspenv]);return}
   if(t.dataset.dspbloc){const i=+t.dataset.dspbloc,x=DISPOS.lignes.find(z=>z.id===i);if(!x)return;const bloquer=!x.bloque_le;t.disabled=true;
