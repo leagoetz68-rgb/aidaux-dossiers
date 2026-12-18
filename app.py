@@ -31,7 +31,19 @@ app.register_blueprint(ximi_emails.bp)
 import disponibilites  # noqa: E402
 
 app.register_blueprint(disponibilites.bp)
-auth.proteger(app, endpoints_publics={"relances.cron_relances", "dispos.formulaire", "dispos.signature"})
+# Post-it agence affichés dans le planning Ximi (extension Chrome, jeton personnel)
+import postits  # noqa: E402
+
+postits.init_postits_db()
+app.register_blueprint(postits.bp)
+# Les routes API des post-it vérifient elles-mêmes le jeton de l'extension.
+auth.proteger(
+    app,
+    endpoints_publics={
+        "relances.cron_relances", "dispos.formulaire", "dispos.signature",
+        "postits.api_lire", "postits.api_ecrire",
+    },
+)
 
 AGENCES = ["Cronenbourg", "Vendenheim", "Personnel administratif"]
 PHASES = {"arrivee", "poste"}
