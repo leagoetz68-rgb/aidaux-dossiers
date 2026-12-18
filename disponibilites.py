@@ -70,6 +70,9 @@ def init_db():
             )
             cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS bloque_le TIMESTAMPTZ")
             cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS bloque_par TEXT")
+            # Plages préparées par l'équipe pour l'avenant / Ximi (jours de repos, corrections)
+            cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS plages JSONB")
+            cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS plages_le TIMESTAMPTZ")
         conn.commit()
     finally:
         conn.close()
@@ -257,6 +260,46 @@ def api_liste():
     finally:
         conn.close()
     return jsonify({"ok": True, "lignes": lignes, "jours": JOURS})
+
+
+@bp.route("/dispos/plages/<int:sid>")
+def page_plages(sid):
+    """Outil « Plages de disponibilité » pré-rempli avec les réponses du salarié (copie vers Ximi)."""
+    from flask import render_template
+    conn = auth._conn()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""SELECT s.id, s.nom, s.agence, d.reponse, d.repondu_le, d.plages, d.plages_le
+                           FROM dossiers_salaries s LEFT JOIN dossiers_dispos d ON d.salarie_id = s.id
+                           WHERE s.id=%s""", (sid,))
+            r = cur.fetchone()
+    finally:
+        conn.close()
+    if not r:
+        return Response("Salarié introuvable", status=404)
+    data = {"id": r["id"], "nom": r["nom"], "agence": r["agence"] or "", "reponse": r["reponse"] or {},
+            "repondu_le": _fmt_dt(r["repondu_le"]), "plages": r["plages"], "plages_le": _fmt_dt(r["plages_le"])}
+    data["reponse"].pop("signature", None)  # inutile ici (image lourde)
+    return render_template("plages.html", data=data)
+
+
+@bp.route("/api/dispos/plages/<int:sid>", methods=["POST"])
+def api_plages(sid):
+    """Enregistre les plages préparées (jours de repos, corrections). null = repartir des réponses."""
+    corps = request.get_json(silent=True) or {}
+    plages = corps.get("plages")
+    conn = auth._conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""INSERT INTO dossiers_dispos (salarie_id, jeton, plages, plages_le)
+                           VALUES (%s, %s, %s, CASE WHEN %s THEN now() END)
+                           ON CONFLICT (salarie_id) DO UPDATE SET plages=EXCLUDED.plages, plages_le=EXCLUDED.plages_le""",
+                        (sid, secrets.token_urlsafe(24), Json(plages) if plages is not None else None,
+                         plages is not None))
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({"ok": True})
 
 
 @bp.route("/api/dispos/envoyer", methods=["POST"])
