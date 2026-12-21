@@ -210,9 +210,9 @@ if(ov&&(x.all||y.all||min(x.de)!=null&&min(y.de)!=null))al.push(`${n}${alt?' ('+
 $('alertes').innerHTML=[...new Set(al)].map(t=>`<p>${esc(t)}</p>`).join('');
 
 const mk=c=>{
-const REP=`<div style="margin:${c?'2px 0':'3px 0'};padding:${c?'3px 7px':'5px 8px'};background:#e6e8f2;border-left:${c?3:4}px solid #273480;color:#273480"><strong>Repos hebdomadaire</strong></div>`;
-const td=`border:1px solid #b8c2dc;padding:${c?'4px 6px':'8px 10px'};vertical-align:top;text-align:left`;
-const th=td+`;background:#273480;color:#ffffff;font-weight:bold;font-size:${c?'9.5pt':'10.5pt'}`;
+const REP=`<div style="margin:${c?'2px 0':'3px 0'};padding:${c?'4px 8px':'5px 8px'};background:#e6e8f2;border-left:4px solid #273480;color:#273480"><strong>Repos hebdomadaire</strong></div>`;
+const td=`border:1px solid #b8c2dc;padding:${c?'6px 8px':'8px 10px'};vertical-align:top;text-align:left`;
+const th=td+`;background:#273480;color:#ffffff;font-weight:bold;font-size:10.5pt`;
 const tj=(we)=>td+`;background:${we?'#dde0ef':'#eef0f7'};color:#273480;font-weight:bold;white-space:nowrap`;
 const C={dispo:['#e0f5f5','#00a8a9','#005c5d','Disponible'],indispo:['#fde9e3','#e94b26','#8f2a12','Indisponible']};
 /* complète la journée : tout ce qui n'est pas une plage disponible devient indisponible (en rouge) */
@@ -226,17 +226,17 @@ const comp=v=>{if(v.some(p=>p.all))return v;const d=v.filter(p=>p.type=='dispo'&
  const z=m[m.length-1][1];if(z<1439)out.push({type:'indispo',apres:f(z)});return out};
 const lib=p=>p.all?'Toute la journée':p.avant?'Avant '+hm(p.avant):p.apres?'Après '+hm(p.apres):`${hm(p.de)} – ${hm(p.a)}`;
 const cell=v=>(v=comp(v)).map(p=>{const[bg,bd,fg,lb]=C[p.type];
- if(p.type=='indispo')return `<div style="margin:${c?'1px 0':'1px 0'};padding:${c?'0 7px':'1px 8px'};background:#fdf3f0;border-left:2px solid ${bd};color:${fg};font-size:${c?'7.5pt':'8.5pt'};font-style:italic">${esc(lib(p))}&nbsp;&nbsp;${lb}</div>`;
- return `<div style="margin:${c?'2px 0':'3px 0'};padding:${c?'2px 7px':'6px 8px'};background:${bg};border-left:${c?3:4}px solid ${bd};color:${fg}"><strong>${esc(lib(p))}</strong>&nbsp;&nbsp;${lb}</div>`}).join('');
+ if(p.type=='indispo')return `<div style="margin:${c?'2px 0':'1px 0'};padding:${c?'2px 8px':'1px 8px'};background:#fdf3f0;border-left:4px solid ${bd};color:${fg};font-size:${c?'8.5pt':'8.5pt'};font-style:italic">${esc(lib(p))}&nbsp;&nbsp;${lb}</div>`;
+ return `<div style="margin:${c?'2px 0':'3px 0'};padding:${c?'4px 8px':'6px 8px'};background:${bg};border-left:4px solid ${bd};color:${fg}"><strong>${esc(lib(p))}</strong>&nbsp;&nbsp;${lb}</div>`}).join('');
 const IND=cell([{type:'indispo',all:true}]);
 const cellFor=(k,c)=>{if(st.rep[k]=='toutes'||st.rep[k]==c)return asIndispo(k)?IND:REP;const v=pour(st.days[k],c);if(!v.length&&(k=='sam'||k=='dim')&&st.days[k].some(p=>!vide(p)))return IND;return cell(v)};
-let html=`<table style="border-collapse:collapse;width:${c?'94%':'100%'};${c?'table-layout:fixed;page-break-inside:avoid;break-inside:avoid;':''}font-family:Arial,Helvetica,sans-serif;font-size:${c?'9pt;line-height:1.2':'10pt'};color:#000">
+let html=`<table style="border-collapse:collapse;width:100%;${c?'table-layout:fixed;page-break-inside:avoid;break-inside:avoid;':''}font-family:Arial,Helvetica,sans-serif;font-size:${c?'9.5pt;line-height:1.3':'10pt'};color:#000">
 <thead><tr><th style="${th};width:${c?14:18}%">Jour</th>${cols.map(([,cn])=>`<th style="${th}">${cn}</th>`).join('')}</tr></thead>
 <tbody>
 ${JOURS.map(([k,n],i)=>`<tr style="page-break-inside:avoid"><th style="${tj(i>4)}">${n}</th>${cols.map(([c])=>`<td style="${td}">${cellFor(k,c)}</td>`).join('')}</tr>`).join('\n')}
 </tbody>
 </table>
-<table style="width:${c?'94%':'100%'};border-collapse:collapse;margin:${c?6:8}px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:${c?'8pt':'9pt'}"><tr><td style="padding:0;vertical-align:middle;white-space:nowrap;width:1%"><span style="background:#e0f5f5;border-left:${c?3:4}px solid #00a8a9;color:#005c5d;padding:${c?'1px 5px':'2px 8px'}">Disponible</span>&nbsp;&nbsp;<span style="background:#fdf3f0;border-left:2px solid #e94b26;color:#8f2a12;padding:${c?'1px 5px':'1px 8px'};font-style:italic">Indisponible</span>&nbsp;&nbsp;<span style="background:#e6e8f2;border-left:${c?3:4}px solid #273480;color:#273480;padding:${c?'1px 5px':'2px 8px'}">Repos hebdomadaire</span></td><td style="padding:0 0 0 ${c?10:16}px;vertical-align:middle;text-align:right;font-style:italic;font-weight:bold;font-size:${c?'7.5pt':'9pt'}">Les semaines paires et impaires s'entendent selon la numérotation des semaines du calendrier (norme ISO 8601).</td></tr></table>`;
+<table style="width:100%;border-collapse:collapse;margin:${c?6:8}px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:${c?'8pt':'9pt'}"><tr><td style="padding:0;vertical-align:middle;white-space:nowrap;width:1%"><span style="background:#e0f5f5;border-left:4px solid #00a8a9;color:#005c5d;padding:2px 8px">Disponible</span>&nbsp;&nbsp;<span style="background:#fdf3f0;border-left:4px solid #e94b26;color:#8f2a12;padding:2px 8px;font-style:italic">Indisponible</span>&nbsp;&nbsp;<span style="background:#e6e8f2;border-left:4px solid #273480;color:#273480;padding:2px 8px">Repos hebdomadaire</span></td><td style="padding:0 0 0 ${c?10:16}px;vertical-align:middle;text-align:right;font-style:italic;font-weight:bold;font-size:${c?'7.5pt':'9pt'}">Les semaines paires et impaires s'entendent selon la numérotation des semaines du calendrier (norme ISO 8601).</td></tr></table>`;
 if((st.obs||'').trim())html+=`\n<p style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;margin:24px 0 0">${esc(st.obs).replace(/\n/g,'<br>')}</p>`;
 return html};
 const html=mk(false);window.__doc=mk(true);
