@@ -2138,7 +2138,7 @@ async function ouvrirDispos(){
   el.hidden=false;document.body.classList.add("fm-open");
   el.innerHTML=`<div class="rdv-box"><div class="rdv-h"><h3>🗓️ Disponibilités</h3><button class="btn light" data-rdvclose>Fermer</button></div><div class="empty small">Chargement…</div></div>`;
   await chargerDispos();if(!DISPOS){toast("Section réservée à Magalie Fux, Magali Metz, Marie et Léa");fermerRdv();return}
-  if(!DSP_SEL.size)DISPOS.lignes.filter(l=>dspCible(l)&&dspEtat(l)==="no"&&l.email).forEach(l=>{if(!l.traite_le)DSP_SEL.add(l.id)});
+  if(!DSP_SEL.size&&(DSP_F="no"))DISPOS.lignes.filter(l=>dspCible(l)&&dspEtat(l)==="no"&&l.email).forEach(l=>{if(!l.traite_le)DSP_SEL.add(l.id)});
   dessinerDispos()}
 function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||el.hidden||!DISPOS)return;
   const all=DISPOS.lignes,J=DISPOS.jours;
@@ -2206,8 +2206,8 @@ document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.targe
   if(t.dataset.dspsel){const i=+t.dataset.dspsel;t.checked?DSP_SEL.add(i):DSP_SEL.delete(i);const b=document.getElementById("dspGo");if(b)b.innerHTML=ICO_MAIL+" Envoyer le lien aux "+DSP_SEL.size+" sélectionné"+(DSP_SEL.size>1?"s":"");
     const pr=document.getElementById("dspPrint");if(pr)pr.innerHTML=ICO_PRINT+" Imprimer les formulaires ("+DSP_SEL.size+")";return}
   if(t.id==="dspPrint"){if(DSP_SEL.size)window.open("/api/dispos/vierge.pdf?ids="+[...DSP_SEL].join(","),"_blank");else toast("Sélectionnez au moins un salarié");return}
-  if(t.dataset.dsptous){DSP_VIS.filter(x=>x.email).forEach(x=>t.dataset.dsptous==="1"?DSP_SEL.add(x.id):DSP_SEL.delete(x.id));dessinerDispos();return}
-  if(t.dataset.dspf){DSP_F=t.dataset.dspf;dessinerDispos();return}
+  if(t.dataset.dsptous){DSP_SEL=new Set(t.dataset.dsptous==="1"?DSP_VIS.filter(x=>x.email).map(x=>x.id):[]);dessinerDispos();return}
+  if(t.dataset.dspf){DSP_F=t.dataset.dspf;DSP_SEL=new Set();dessinerDispos();return}
   if(t.dataset.dspvoir){dspPlages(+t.dataset.dspvoir);return}
   if(t.dataset.dspvoirold){const i=+t.dataset.dspvoir;DSP_OPEN=DSP_OPEN===i?null:i;dessinerDispos();if(DSP_OPEN){const el=document.getElementById("dspli-"+i);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})}return}
   if(t.id==="dspGo"){dspEnvoyer([...DSP_SEL]);return}
