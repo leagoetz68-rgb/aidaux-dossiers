@@ -70,6 +70,11 @@ def init_db():
             )
             cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS bloque_le TIMESTAMPTZ")
             cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS bloque_par TEXT")
+            # Salariés marqués « OK » (traités) : ils sortent de la liste à traiter
+            cur.execute("""CREATE TABLE IF NOT EXISTS dossiers_dispos_ok (
+                salarie_id INTEGER PRIMARY KEY REFERENCES dossiers_salaries(id) ON DELETE CASCADE,
+                traite_le  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                traite_par TEXT)""")
             # Plages préparées par l'équipe pour l'avenant / Ximi (jours de repos, corrections)
             cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS plages JSONB")
             cur.execute("ALTER TABLE dossiers_dispos ADD COLUMN IF NOT EXISTS plages_le TIMESTAMPTZ")
@@ -245,14 +250,15 @@ def api_liste():
             cur.execute(
                 """SELECT s.id, s.nom, s.agence, s.email, COALESCE(s.categorie,'terrain') AS categorie,
                           d.jeton, d.envoye_le, d.envoye_a, d.nb_relances, d.relance_le,
-                          d.reponse, d.repondu_le, d.modifie_le, d.bloque_le, d.bloque_par
+                          d.reponse, d.repondu_le, d.modifie_le, d.bloque_le, d.bloque_par, o.traite_le, o.traite_par
                    FROM dossiers_salaries s LEFT JOIN dossiers_dispos d ON d.salarie_id = s.id
+                   LEFT JOIN dossiers_dispos_ok o ON o.salarie_id = s.id
                    WHERE s.actif ORDER BY s.nom"""
             )
             lignes = []
             for r in cur.fetchall():
                 r = dict(r)
-                for k in ("envoye_le", "relance_le", "repondu_le", "modifie_le", "bloque_le"):
+                for k in ("envoye_le", "relance_le", "repondu_le", "modifie_le", "bloque_le", "traite_le"):
                     r[k] = _fmt_dt(r[k])
                 r["lien"] = _lien(request.url_root, r["jeton"]) if r.get("jeton") else ""
                 r.pop("jeton", None)
@@ -380,6 +386,27 @@ def api_lien(sid):
     finally:
         conn.close()
     return jsonify({"ok": True, "lien": _lien(request.url_root, jeton)})
+
+
+@bp.route("/api/dispos/traite/<int:sid>", methods=["POST"])
+def api_traite(sid):
+    """Marque le salarié comme traité (OK) ou le remet dans la liste."""
+    ok = (request.get_json(silent=True) or {}).get("ok")
+    if not isinstance(ok, bool):
+        return jsonify({"ok": False, "erreur": "Demande incomplète"}), 400
+    conn = auth._conn()
+    try:
+        with conn.cursor() as cur:
+            if ok:
+                cur.execute("""INSERT INTO dossiers_dispos_ok (salarie_id, traite_par) VALUES (%s, %s)
+                               ON CONFLICT (salarie_id) DO UPDATE SET traite_le=now(), traite_par=EXCLUDED.traite_par""",
+                            (sid, session.get("user_email")))
+            else:
+                cur.execute("DELETE FROM dossiers_dispos_ok WHERE salarie_id=%s", (sid,))
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({"ok": True})
 
 
 @bp.route("/api/dispos/blocage/<int:sid>", methods=["POST"])
