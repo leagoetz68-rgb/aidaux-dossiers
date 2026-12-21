@@ -2138,14 +2138,15 @@ async function ouvrirDispos(){
   el.hidden=false;document.body.classList.add("fm-open");
   el.innerHTML=`<div class="rdv-box"><div class="rdv-h"><h3>🗓️ Disponibilités</h3><button class="btn light" data-rdvclose>Fermer</button></div><div class="empty small">Chargement…</div></div>`;
   await chargerDispos();if(!DISPOS){toast("Section réservée à Magalie Fux, Magali Metz, Marie et Léa");fermerRdv();return}
-  if(!DSP_SEL.size)DISPOS.lignes.filter(l=>dspCible(l)&&dspEtat(l)==="no"&&l.email).forEach(l=>DSP_SEL.add(l.id));
+  if(!DSP_SEL.size)DISPOS.lignes.filter(l=>dspCible(l)&&dspEtat(l)==="no"&&l.email).forEach(l=>{if(!l.traite_le)DSP_SEL.add(l.id)});
   dessinerDispos()}
 function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||el.hidden||!DISPOS)return;
   const all=DISPOS.lignes,J=DISPOS.jours;
-  const cnt=e=>all.filter(l=>e==="tous"?true:e==="admin"?!dspCible(l):dspCible(l)&&dspEtat(l)===e).length;
-  const l=DSP_VIS=all.filter(x=>(DSP_F==="tous"||(DSP_F==="admin"?!dspCible(x):dspCible(x)&&dspEtat(x)===DSP_F))&&(!DSP_Q||sansAcc(x.nom).includes(sansAcc(DSP_Q).trim())));
+  const dspF=(x,e)=>e==="fait"?!!x.traite_le:!x.traite_le&&(e==="tous"||(e==="admin"?!dspCible(x):dspCible(x)&&dspEtat(x)===e));
+  const cnt=e=>all.filter(x=>dspF(x,e)).length;
+  const l=DSP_VIS=all.filter(x=>dspF(x,DSP_F)&&(!DSP_Q||sansAcc(x.nom).includes(sansAcc(DSP_Q).trim())));
   const st={ok:"Répondu",wait:"En attente",no:"Pas envoyé"};
-  const F=[["tous","Tous"],["no","Pas envoyé"],["wait","En attente"],["ok","Répondu"],["admin","Administratif"]];
+  const F=[["tous","Tous"],["no","Pas envoyé"],["wait","En attente"],["ok","Répondu"],["admin","Administratif"],["fait","✅ Traités"]];
   el.innerHTML=`<div class="rdv-box mail-box" role="dialog" aria-modal="true" aria-label="Disponibilités">
     <div class="rdv-h"><h3>🗓️ Mise à jour des disponibilités intervenants – 2027</h3><button class="btn light" data-rdvclose>Fermer</button></div>
     <div class="todo-f"><input type="search" id="dspQ" class="mails-q" placeholder="🔍 Rechercher un salarié…" value="${esc(DSP_Q)}">
@@ -2156,7 +2157,7 @@ function dessinerDispos(){const el=document.getElementById("rdvPanel");if(!el||e
       return `<div class="dsp-li" id="dspli-${x.id}"><input type="checkbox" data-dspsel="${x.id}" ${DSP_SEL.has(x.id)?"checked":""} ${x.email?"":"disabled title='Pas d’adresse mail'"}>
       <div><b>${esc(x.nom)}</b> <span class="dsp-st dsp-${e}">${st[e]}</span>${x.bloque_le?` <span class="dsp-st dsp-lock" title="Bloqué le ${fmt(x.bloque_le.slice(0,10))}${x.bloque_par?" par "+esc(x.bloque_par):""}">${ICO_LOCK} Bloqué</span>`:""}
         <small>${esc(x.agence)} · ${x.email?"✉️ "+esc(x.email):"⚠️ pas d’adresse mail"}${x.envoye_le?" · envoyé le "+fmt(x.envoye_le.slice(0,10)):""}${x.nb_relances?" · "+x.nb_relances+" relance"+(x.nb_relances>1?"s":""):""}${x.repondu_le?" · répondu le "+fmt(x.repondu_le.slice(0,10)):""}${x.modifie_le&&x.modifie_le!==x.repondu_le?" · modifié le "+fmt(x.modifie_le.slice(0,10)):""}</small></div>
-      <div class="dsp-act">${r?`<a class="chip" style="text-decoration:none" href="/api/dispos/export.pdf?sid=${x.id}">PDF</a><button class="chip" data-dspvoir="${x.id}">${DSP_OPEN===x.id?"Masquer":"Voir"} la réponse</button>`:""}
+      <div class="dsp-act"><button class="chip" data-dspok="${x.id}" aria-pressed="${!!x.traite_le}" title="${x.traite_le?"Remettre dans la liste à traiter":"Marquer comme traité : le salarié disparaît de la liste"}" style="${x.traite_le?"":"border-color:#00a8a9;color:#005c5d;font-weight:600"}">${x.traite_le?"↩️ Remettre":"✅ OK"}</button>${r?`<a class="chip" style="text-decoration:none" href="/api/dispos/export.pdf?sid=${x.id}">PDF</a><button class="chip" data-dspvoir="${x.id}">${DSP_OPEN===x.id?"Masquer":"Voir"} la réponse</button>`:""}
         ${r?"":`<a class="chip" style="text-decoration:none" target="_blank" rel="noopener" href="/api/dispos/vierge.pdf?ids=${x.id}" title="Formulaire papier vierge à compléter et signer à la main">${ICO_PRINT} Imprimer</a>`}
         <button class="chip" data-dsplien="${x.id}" title="Ouvrir le formulaire du salarié (pour le remplir ou le corriger à sa place)">✏️ ${r?"Modifier":"Remplir"}</button>
         ${r||x.envoye_le?`<button class="chip" data-dspbloc="${x.id}" aria-pressed="${!!x.bloque_le}" title="${x.bloque_le?"Rouvrir le formulaire au salarié":"Empêcher le salarié de remplir ou modifier son formulaire"}">${x.bloque_le?ICO_UNLOCK+" Débloquer":ICO_LOCK+" Bloquer"}</button>`:""}
@@ -2200,7 +2201,7 @@ function dspPlages(id){const x=DISPOS&&DISPOS.lignes.find(z=>z.id===id);let o=do
   document.body.style.overflow="hidden";
   document.getElementById("dspFicheX").onclick=()=>{o.hidden=true;o.style.display="none";o.innerHTML="";document.body.style.overflow=""}}
 async function dspLien(id){const j=await api("/api/dispos/lien/"+id,{method:"POST"});return j.lien}
-document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.target.closest("#dispoBtn,#dispoCard,[data-dspf],[data-dspvoir],[data-dsplien],[data-dspcopie],[data-dspenv],[data-dspbloc],#dspGo,#dspPrint,[data-dspsel],[data-dsptous]");if(!t)return;
+document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.target.closest("#dispoBtn,#dispoCard,[data-dspf],[data-dspvoir],[data-dsplien],[data-dspcopie],[data-dspenv],[data-dspbloc],[data-dspok],#dspGo,#dspPrint,[data-dspsel],[data-dsptous]");if(!t)return;
   if(t.id==="dispoBtn"||t.id==="dispoCard"){DSP_SEL=new Set();DSP_OPEN=null;ouvrirDispos();return}
   if(t.dataset.dspsel){const i=+t.dataset.dspsel;t.checked?DSP_SEL.add(i):DSP_SEL.delete(i);const b=document.getElementById("dspGo");if(b)b.innerHTML=ICO_MAIL+" Envoyer le lien aux "+DSP_SEL.size+" sélectionné"+(DSP_SEL.size>1?"s":"");
     const pr=document.getElementById("dspPrint");if(pr)pr.innerHTML=ICO_PRINT+" Imprimer les formulaires ("+DSP_SEL.size+")";return}
@@ -2211,6 +2212,11 @@ document.addEventListener("click",async ev=>{const t=ev.target.closest&&ev.targe
   if(t.dataset.dspvoirold){const i=+t.dataset.dspvoir;DSP_OPEN=DSP_OPEN===i?null:i;dessinerDispos();if(DSP_OPEN){const el=document.getElementById("dspli-"+i);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})}return}
   if(t.id==="dspGo"){dspEnvoyer([...DSP_SEL]);return}
   if(t.dataset.dspenv){dspEnvoyer([+t.dataset.dspenv]);return}
+  if(t.dataset.dspok){const i=+t.dataset.dspok,x=DISPOS.lignes.find(z=>z.id===i);if(!x)return;const ok=!x.traite_le;t.disabled=true;
+    try{await api("/api/dispos/traite/"+i,{method:"POST",body:JSON.stringify({ok})});DSP_SEL.delete(i);await chargerDispos();
+      toast(ok?x.nom+" marqué traité (voir l’onglet « Traités »)":x.nom+" remis dans la liste")}
+    catch(e){if(e.message!=="login")toast(e.message)}
+    const y=document.querySelector("#rdvPanel .rdv-list"),p=y?y.scrollTop:0;dessinerDispos();const n=document.querySelector("#rdvPanel .rdv-list");if(n)n.scrollTop=p;return}
   if(t.dataset.dspbloc){const i=+t.dataset.dspbloc,x=DISPOS.lignes.find(z=>z.id===i);if(!x)return;const bloquer=!x.bloque_le;t.disabled=true;
     try{await api("/api/dispos/blocage/"+i,{method:"POST",body:JSON.stringify({bloquer})});await chargerDispos();
       toast(bloquer?"Formulaire bloqué pour "+x.nom:"Formulaire débloqué pour "+x.nom)}
