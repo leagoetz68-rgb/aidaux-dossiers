@@ -150,6 +150,7 @@ function decoupe(t,jour){
    else return null;continue}
   if(mange(/^(?:l')?apres[\s-]*midi/)||mange(/^(?:en )?(?:soiree|soir)/)){flou=soir=true;continue}
   if(mange(/^(?:matinee|matin)/)){flou=true;continue}
+  if(mange(/^(?:nuits?|(?:le )?lendemain)/))continue;
   if(mange(/^midi/)){L.push({v:720});continue}
   if(mange(/^minuit/)){L.push({v:1440});continue}
   if(mange(/^(?:toute?\s*la\s*journee|journee\s*(?:entiere|complete)|non[\s-]*stop|en continu)/))continue;
@@ -173,7 +174,9 @@ function enPlages(L){
    if(entre&&dedans<h.length/2)return null;
    let prec=-1;
    for(let i=0;i<h.length;i+=2){const a=deb(h[i]),b=fin(h[i+1]);
-    if(b<=a||a<prec)return null;
+    /* « 20h30 - 6h30 » : une nuit, seulement en dernier, du soir (18h ou plus) au matin (10h au plus) */
+    const nuit=b<a&&a>=1080&&b<=600&&1440-a+b<=840&&s===segs[segs.length-1]&&i===h.length-2;
+    if((b<=a&&!nuit)||a<prec)return null;
     if(!lien[i]&&(a%15||b%15))return null;
     prec=b;pl.push([a,b])}}
   return pl.length?pl:null};
@@ -194,17 +197,35 @@ function parseJour(t,jour){t=sansAccent(t);
  /* « après-midi 2h-6h » : matin ou soir ? on ne devine pas */
  const r=d&&!(d.soir&&d.L.every(x=>x.v==null||x.v<720))?enPlages(d.L):null;
  const f=n=>n==1440?'23:59':String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
- if(r)return{pl:r.map(([a,b])=>({type:'dispo',de:f(a),a:f(b)})),ok:true};
+ if(r){const z=r[r.length-1],nuit=z[1]<z[0]?f(z[1]):'';if(nuit)z[1]=1440; /* nuit : la fin est à mettre le lendemain matin */
+  return{pl:r.map(([a,b])=>({type:'dispo',de:f(a),a:f(b)})),ok:true,nuit}}
  const o=ancienneLecture(t);return{pl:o.pl.filter(p=>!p.all),ok:false}}
 const KO={};
-function depuisReponses(){KO.x={};const s={lecture:2,effet:'2027-02-01',obs:'',rep:{},days:{}};
- for(const[k,,j]of JOURS){const r=parseJour(R[j],j);if(!r.ok&&String(R[j]||'').trim())KO.x[k]=1;
+/* nuit : ajoute la fin (minuit -> fin) au matin du jour suivant */
+function ajouteMatin(l,sem,fin){
+ l=l.filter(p=>!vide(p)).flatMap(p=>p.type!='indispo'||!p.all?[p]:p.sem==sem||sem=='toutes'?[]:p.sem=='toutes'?[{...p,sem:sem=='paire'?'impaire':'paire'}]:[p]);
+ for(const p of l){if(p.type!='dispo'||(p.sem!='toutes'&&p.sem!=sem))continue;
+  if(p.all)return l;
+  if(p.de&&p.de<=fin){if(p.sem==sem){p.de='00:00';if(p.a<fin)p.a=fin;return l}
+   if(p.de=='00:00')return l;fin=p.de}}
+ return[P('dispo',sem,'00:00',fin),...l]}
+function depuisReponses(nuits=true){KO.x={};KO.nuit=[];const fins={};const s={lecture:3,effet:'2027-02-01',obs:'',rep:{},days:{}};
+ for(const[k,,j]of JOURS){const r=parseJour(R[j],j);if(r.nuit)fins[k]=r.nuit;if(!r.ok&&String(R[j]||'').trim())KO.x[k]=1;
   let sem='toutes',pl=r.pl;
   if(k=='sam'||k=='dim'){
    if(R.we==='non')pl=[{type:'indispo',all:true}];
    else if(R.we==='oui'&&R.we_freq==='un_sur_deux'&&R.we_parite){sem=R.we_parite;if(!pl.length)pl=[{type:'dispo',all:true}];
      pl=[...pl,{type:'indispo',all:true,sem:R.we_parite=='paire'?'impaire':'paire'}]}}
   s.days[k]=pl.length?pl.map(p=>P(p.type,p.sem||sem,p.de||'',p.a||'',!!p.all)):[P('dispo','toutes','','')]}
+ if(nuits)for(let i=0;i<7;i++){const k=JOURS[i][0],n=JOURS[(i+1)%7][0];if(!fins[k])continue;
+  const we=k=='sam'||k=='dim',alt=R.we==='oui'&&R.we_freq==='un_sur_deux'&&R.we_parite;let sem='toutes';
+  if(we&&R.we==='non')continue;
+  if(k=='ven'&&R.we==='non'){KO.nuit.push(`Vendredi : la nuit se termine le samedi à ${fins[k].replace(':','h')}, mais le week-end n'est pas souhaité. À vérifier.`);continue}
+  if(k=='ven'&&alt){sem=R.we_parite;KO.nuit.push(`Vendredi : la nuit se termine le samedi à ${fins[k].replace(':','h')}, ajouté seulement pour les week-ends travaillés. À vérifier.`)}
+  if(k=='sam'&&alt)sem=R.we_parite;
+  if(k=='dim'&&alt)sem=R.we_parite=='paire'?'impaire':'paire';
+  s.days[n]=ajouteMatin(s.days[n],sem,fins[k])}
+ s.nuits=Object.keys(fins);
  if(R.organisation)s.obs='';return s}
 
 let st;
@@ -272,6 +293,7 @@ const REP='<div style="margin:1px 0;padding:2px 6px;background:#e6e8f2;border-le
 const cols=alt?[['paire','Semaine paire'],['impaire','Semaine impaire']]:[['toutes','Toutes les semaines']];
 const al=[];
 for(const k in KO.x)al.push(`${JOURS.find(j=>j[0]==k)[1]} : la réponse du salarié n'a pas pu être lue, saisissez les plages à la main.`);
+al.push(...KO.nuit);
 if(!Object.keys(st.rep).length)al.push('Aucun jour de repos hebdomadaire choisi.');
 for(const[k,n]of JOURS){const l=st.days[k];
 for(const p of l){if(!p.all&&!vide(p)){const a=min(p.de),b=min(p.a);if(a==null||b==null)al.push(`${n} : une plage n'a pas d'heure de début ou de fin.`);else if(b<=a)al.push(`${n} : la plage ${hm(p.de)} à ${hm(p.a)} finit avant de commencer.`)}}
@@ -326,15 +348,20 @@ try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob(['<
 catch{$('code').closest('details').open=true;$('code').select();msg('Le code est sélectionné : faites Ctrl+C.')}});
 
 /* démarrage : plages déjà enregistrées, sinon réponses du salarié */
-const base=depuisReponses();
+const sansNuit=depuisReponses(false),base=depuisReponses();
 st=D.plages&&D.plages.days?fix(D.plages):base;
 if(D.plages)$('msg').textContent='Plages enregistrées reprises.';
 /* plages enregistrées avant l'amélioration de la lecture : on complète les jours qui n'avaient pas été compris,
    seulement si l'équipe n'y avait rien corrigé */
-if(st!==base&&st.lecture!==2){const cle=l=>l.filter(p=>!vide(p)).map(p=>[p.type,p.de||'',p.a||'',!!p.all].join()).sort().join('|');
- for(const[k,,j]of JOURS){const av=ancienneLecture(R[j]);
-  if(!av.ok&&!KO.x[k]&&String(R[j]||'').trim()&&st.rep[k]!='toutes'&&cle(st.days[k])===cle(av.pl)){st.days[k]=base.days[k];applyRep(st,k)}}
- st.lecture=2}
+if(st!==base&&st.lecture!==3){const cle=l=>l.filter(p=>!vide(p)).map(p=>[p.type,p.de||'',p.a||'',!!p.all].join()).sort().join('|');
+ const avant={};for(const[k]of JOURS)avant[k]=cle(st.days[k]);
+ const nuits=base.nuits.filter(k=>{const i=JOURS.findIndex(x=>x[0]==k),n=JOURS[(i+1)%7][0],j=JOURS[i][2],jn=JOURS[(i+1)%7][2];
+  const memes=(x,jx)=>[cle(sansNuit.days[x]),cle(ancienneLecture(R[jx]).pl)].includes(avant[x]);
+  const ok=memes(k,j)&&memes(n,jn)&&!st.rep[k]&&!st.rep[n];if(!ok&&avant[k]===cle(ancienneLecture(R[j]).pl)&&st.rep[k]!='toutes')KO.x[k]=1;return ok});
+ for(const k of nuits)for(const x of[k,JOURS[(JOURS.findIndex(y=>y[0]==k)+1)%7][0]])st.days[x]=base.days[x].map(p=>({...p,id:uid++}));
+ if(st.lecture!==2)for(const[k,,j]of JOURS){if(base.nuits.includes(k))continue;const av=ancienneLecture(R[j]);
+  if(!av.ok&&!KO.x[k]&&String(R[j]||'').trim()&&st.rep[k]!='toutes'&&cle(st.days[k])===cle(av.pl)){st.days[k]=sansNuit.days[k];if(nuits.some(x=>JOURS[(JOURS.findIndex(y=>y[0]==x)+1)%7][0]==k))st.days[k]=base.days[k];applyRep(st,k)}}
+ st.lecture=3}
 drawRep();fillId();draw();
 }
 </script>
