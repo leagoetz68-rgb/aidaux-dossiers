@@ -117,7 +117,8 @@ const vide=p=>!p.all&&!p.de&&!p.a;
 
 /* ---- lecture des réponses libres du salarié ---- */
 const tm=s=>{let m=s.match(/^(\d{1,2})\s*(?:h|:)\s*(\d{2})?$/i)||s.match(/^(\d{1,2})$/);if(!m)return null;const h=+m[1],mi=+(m[2]||0);if(h>24||mi>59)return null;return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')};
-function parseJour(t){t=String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+/* ancienne lecture : gardée pour pré-remplir ce qui est reconnaissable dans une phrase non comprise en entier */
+function ancienneLecture(t){t=sansAccent(t);
  if(!t)return{pl:[],ok:false};
  if(/^(non|aucune?|indispo|pas dispo|repos|-|\/)/.test(t)||/indisponible|pas disponible/.test(t))return{pl:[{type:'indispo',all:true}],ok:true};
  if(/toute la journee|journee entiere|^oui$|^dispo(nible)?$/.test(t))return{pl:[{type:'dispo',all:true}],ok:true};
@@ -125,9 +126,79 @@ function parseJour(t){t=String(t||'').toLowerCase().normalize('NFD').replace(/[\
  while((m=re.exec(t))){const a=tm(m[1].replace(/\s/g,'')),b=tm(m[2].replace(/\s/g,''));if(a&&b)pl.push({type:'dispo',de:a,a:b==='24:00'?'23:59':b})}
  const reste=t.replace(re,'').replace(/\bet\b|,|;|\/|\+|\s|h/g,'');
  return{pl,ok:pl.length>0&&!reste}}
+const sansAccent=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').trim();
+
+/* découpe le texte en heures (minutes depuis minuit), liaisons « - » et séparations « , / et » ; null si un mot n'est pas compris */
+function decoupe(t,jour){
+ t=t.replace(/heures?|hrs?/g,'h').replace(/h\s*oo/g,'h00').replace(/h\s*:/g,'h').replace(/(\d)\s*(?:minutes?|min|mn)/g,'$1');
+ const L=[];let i=0,m,entre=false,flou=false,soir=false;
+ const heure=(h,mi=0)=>{if(h>24||mi>59||(h==24&&mi)||(mi%5&&mi!=59))return false;L.push({v:h*60+mi});return true};
+ const mange=re=>{m=re.exec(t.slice(i));if(m)i+=m[0].length;return m};
+ const quart=x=>/^(00|15|30|45)$/.test(x);
+ while(i<t.length){
+  if(mange(/^\s+/))continue;
+  if(mange(/^(\d{1,2})\s?:\s?(\d\d)(?:\s*h)?/)||mange(/^(\d{1,2})\.([0-5][05])(?!\d|\s*[h:])/)){if(!heure(+m[1],+m[2]))return null;continue}
+  if(mange(/^(\d{1,2})\s*h/)){const h=+m[1],d=/^(\s*)(\d+)(\s*[h:])?/.exec(t.slice(i));let mi=0;
+   if(d){const n=d[2].length;
+    if(!d[1]&&(n>2||(n==2&&!d[3]))){mi=+d[2].slice(0,2);i+=2}
+    else if(!d[1]&&n==1&&!d[3])return null;
+    else if(d[1]&&n==2&&!d[3]&&quart(d[2])){mi=+d[2];i+=d[0].length}}
+   if(!heure(h,mi))return null;continue}
+  if(mange(/^\d+/)){const x=m[0];
+   if(x.length<3){if(!heure(+x))return null}
+   else if(x.length<5&&quart(x.slice(-2))&&!/^\s*[h:]/.test(t.slice(i))){if(!heure(+x.slice(0,-2),+x.slice(-2)))return null}
+   else return null;continue}
+  if(mange(/^(?:l')?apres[\s-]*midi/)||mange(/^(?:en )?(?:soiree|soir)/)){flou=soir=true;continue}
+  if(mange(/^(?:matinee|matin)/)){flou=true;continue}
+  if(mange(/^midi/)){L.push({v:720});continue}
+  if(mange(/^minuit/)){L.push({v:1440});continue}
+  if(mange(/^(?:toute?\s*la\s*journee|journee\s*(?:entiere|complete)|non[\s-]*stop|en continu)/))continue;
+  if(mange(/^entre/)){entre=true;continue}
+  if(mange(/^(?:-+>?|[–—→>~_]|jusqu'?\s*(?:au?|e)|au?)/)){L.push({c:1});continue}
+  if(mange(/^(?:et|puis|[,;\/+&|.])/)){if(entre&&m[0]=='et'){L.push({c:1});entre=false}else L.push({s:m[0]});continue}
+  if(jour&&t.startsWith(jour,i)){i+=jour.length;mange(/^s?\s*:?/);continue}
+  if(mange(/^(?:disponible|dispo|oui|je suis|des|de|du|le|[:()])/))continue;
+  return null}
+ return{L,flou,soir}}
+
+/* transforme les heures en plages ; null dès qu'il y a un doute (mieux vaut une saisie à la main qu'un horaire faux) */
+function enPlages(L){
+ const fin=v=>v===0?1440:v,deb=v=>v===1440?0:v;
+ const lire=L=>{const segs=[[]];for(const x of L)x.s?segs.push([]):segs[segs.length-1].push(x);
+  const pl=[];
+  for(const s of segs){const h=[],lien=[];
+   for(const x of s)if(x.c){if(h.length)lien[h.length-1]=1}else h.push(x.v);
+   if(!h.length)continue;if(h.length%2||lien[h.length-1])return null;
+   let dedans=0,entre=0;for(let i=0;i<h.length-1;i++)if(lien[i])i%2?entre++:dedans++;
+   if(entre&&dedans<h.length/2)return null;
+   let prec=-1;
+   for(let i=0;i<h.length;i+=2){const a=deb(h[i]),b=fin(h[i+1]);
+    if(b<=a||a<prec)return null;
+    if(!lien[i]&&(a%15||b%15))return null;
+    prec=b;pl.push([a,b])}}
+  return pl.length?pl:null};
+ let r=lire(L);
+ if(!r){const seps=L.filter(x=>x.s).map(x=>x.s),liens=L.some(x=>x.c);
+  /* « 8h/12h 14h/18h », « 8/12 - 14/18 » : la barre sert ici de tiret */
+  if(seps.length&&seps.every(x=>x=='/'||(!liens&&x==','))){const h=L.filter(x=>x.v!=null);r=lire(h)}}
+ return r}
+function parseJour(t,jour){t=sansAccent(t);
+ if(!t)return{pl:[],ok:false};
+ const nuance=/\d|midi|minuit|matin|soir|avant|apres|sauf|mais|hors|excepte/.test(t);
+ const neg=/^(non(?![\s-]*stop)|aucun|indispo|pas |repos|rien|neant|jamais)|indispo|pas (?:de )?dispo|non dispo/.test(t)||/^[-\/.]+$/.test(t);
+ if(neg)return nuance?{pl:[],ok:false}:{pl:[{type:'indispo',all:true}],ok:true};
+ const jt={pl:[{type:'dispo',all:true}],ok:true};
+ if(/^(24\s*h?\s*\/\s*24\s*h?|h24)$/.test(t))return jt;
+ if(!nuance&&(/toute?\s*la\s*journee|journee\s*(entiere|complete)/.test(t)||/^(oui|dispo(nible)?)[\s.!]*$/.test(t)))return jt;
+ const d=decoupe(t,jour);
+ /* « après-midi 2h-6h » : matin ou soir ? on ne devine pas */
+ const r=d&&!(d.soir&&d.L.every(x=>x.v==null||x.v<720))?enPlages(d.L):null;
+ const f=n=>n==1440?'23:59':String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+ if(r)return{pl:r.map(([a,b])=>({type:'dispo',de:f(a),a:f(b)})),ok:true};
+ const o=ancienneLecture(t);return{pl:o.pl.filter(p=>!p.all),ok:false}}
 const KO={};
-function depuisReponses(){KO.x={};const s={effet:'2027-02-01',obs:'',rep:{},days:{}};
- for(const[k,,j]of JOURS){const r=parseJour(R[j]);if(!r.ok&&String(R[j]||'').trim())KO.x[k]=1;
+function depuisReponses(){KO.x={};const s={lecture:2,effet:'2027-02-01',obs:'',rep:{},days:{}};
+ for(const[k,,j]of JOURS){const r=parseJour(R[j],j);if(!r.ok&&String(R[j]||'').trim())KO.x[k]=1;
   let sem='toutes',pl=r.pl;
   if(k=='sam'||k=='dim'){
    if(R.we==='non')pl=[{type:'indispo',all:true}];
@@ -258,6 +329,12 @@ catch{$('code').closest('details').open=true;$('code').select();msg('Le code est
 const base=depuisReponses();
 st=D.plages&&D.plages.days?fix(D.plages):base;
 if(D.plages)$('msg').textContent='Plages enregistrées reprises.';
+/* plages enregistrées avant l'amélioration de la lecture : on complète les jours qui n'avaient pas été compris,
+   seulement si l'équipe n'y avait rien corrigé */
+if(st!==base&&st.lecture!==2){const cle=l=>l.filter(p=>!vide(p)).map(p=>[p.type,p.de||'',p.a||'',!!p.all].join()).sort().join('|');
+ for(const[k,,j]of JOURS){const av=ancienneLecture(R[j]);
+  if(!av.ok&&!KO.x[k]&&String(R[j]||'').trim()&&st.rep[k]!='toutes'&&cle(st.days[k])===cle(av.pl)){st.days[k]=base.days[k];applyRep(st,k)}}
+ st.lecture=2}
 drawRep();fillId();draw();
 }
 </script>
